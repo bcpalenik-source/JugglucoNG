@@ -1,0 +1,63 @@
+# Test build of the experimental Instara G1 driver from upstream PR #1011.
+# Builds the exact PR head commit, unmerged and unchanged, as a debug APK
+# (applicationId suffix .debug, installs next to the regular app).
+# Read-only token, no secrets: the PR code never sees signing material.
+name: Instara test build (PR 1011)
+
+on:
+  push:
+    branches: [instara-test-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instara-test-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'bcpalenik-source/JugglucoNG'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout exact PR 1011 head
+        uses: actions/checkout@v7
+        with:
+          repository: JetFoxy/JugglucoNG
+          ref: ac208771d48a9a25d8e25bd582e51770faec8d6a
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install NDK and CMake
+        run: scripts/dist/install-sdk.sh
+
+      - name: Restore checksummed JNI inputs
+        run: scripts/restore-build-inputs.sh
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Assemble phone debug APK (arm64)
+        run: |
+          ./gradlew :Common:assembleMobileDebug \
+            -PjugglucoAbi=arm64-v8a \
+            --no-daemon --stacktrace
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: instara-test-apk-pr1011-ac208771
+          path: Common/build/outputs/apk/mobile/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Download instructions
+        run: |
+          echo "Experimental Instara test APK (debug build, installs next to the regular app) is in this run's Artifacts section." >> "$GITHUB_STEP_SUMMARY"
+          echo "Source: JetFoxy/JugglucoNG at ac208771d48a9a25d8e25bd582e51770faec8d6a (upstream PR #1011 head, not merged, not hardware-verified)." >> "$GITHUB_STEP_SUMMARY"
