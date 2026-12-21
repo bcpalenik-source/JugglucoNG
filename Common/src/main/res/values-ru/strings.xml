@@ -3886,4 +3886,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Импорт</string>
     <string name="health_connect_manage_permissions_title">Управление разрешениями</string>
     <string name="health_connect_manage_permissions_with_count">Управление разрешениями (%1$d/%2$d)</string>
+    <string name="instara_sensor_desc">Введите 8-символьный код, напечатанный на датчике</string>
+    <string name="instara_sn_hint">Код датчика</string>
+    <string name="instara_sn_invalid">Введите 8-символьный код, напечатанный на датчике</string>
+    <string name="instara_activation_time">Время активации датчика (необязательно)</string>
+    <string name="instara_connecting">Ожидание датчика</string>
+    <string name="instara_saved">Датчик сохранён — Juggluco продолжит попытки подключения</string>
 </resources>
