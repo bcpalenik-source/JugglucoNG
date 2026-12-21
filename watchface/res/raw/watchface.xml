@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  JugglucoNG watch face (test version), Watch Face Format v2.
+
+  Glucose and chart come from the complication data sources that the
+  JugglucoNG Wear OS app already provides, preset as the default
+  providers below, so the face shows data right after installation
+  with no manual complication picking.
+-->
+<WatchFace width="450" height="450">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+    <Scene backgroundColor="#ff000000">
+
+        <!-- Time -->
+        <DigitalClock x="0" y="0" width="450" height="450">
+            <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER"
+                x="0" y="26" width="450" height="76" alpha="255">
+                <Variant mode="AMBIENT" target="alpha" value="0" />
+                <Font family="SYNC_TO_DEVICE" size="64" weight="BOLD"
+                    slant="NORMAL" color="#ffffffff" />
+            </TimeText>
+            <TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER"
+                x="0" y="26" width="450" height="76" alpha="0">
+                <Variant mode="AMBIENT" target="alpha" value="255" />
+                <Font family="SYNC_TO_DEVICE" size="64" weight="THIN"
+                    slant="NORMAL" color="#ffcccccc" />
+            </TimeText>
+        </DigitalClock>
+
+        <!-- Date -->
+        <PartText x="0" y="104" width="450" height="36">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="26" color="#ffb0bec5">
+                    <Template><![CDATA[%s %d. %d.]]><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <!-- Glucose value + trend arrow (JugglucoNG complication) -->
+        <ComplicationSlot x="35" y="140" width="380" height="108"
+            slotId="1" displayName="glucose_slot_label"
+            supportedTypes="SHORT_TEXT LONG_TEXT SMALL_IMAGE LARGE_IMAGE EMPTY">
+            <DefaultProviderPolicy
+                primaryProvider="tk.glucodata.ng/tk.glucodata.glucosecomplication.ArrowValueDataSourceService"
+                primaryProviderType="SHORT_TEXT"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="SHORT_TEXT" />
+            <BoundingBox x="0" y="0" width="380" height="108" outlinePadding="2.0" />
+            <Complication type="SHORT_TEXT">
+                <PartText x="0" y="0" width="380" height="86">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="80" weight="BOLD"
+                            color="#ff69f0ae">
+                            <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+                <Condition>
+                    <Expressions>
+                        <Expression name="hasTitle"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>
+                    </Expressions>
+                    <Compare expression="hasTitle">
+                        <PartText x="0" y="82" width="380" height="26">
+                            <Variant mode="AMBIENT" target="alpha" value="0" />
+                            <Text align="CENTER" ellipsis="TRUE">
+                                <Font family="SYNC_TO_DEVICE" size="20" color="#ffb0bec5">
+                                    <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TITLE]" /></Template>
+                                </Font>
+                            </Text>
+                        </PartText>
+                    </Compare>
+                </Condition>
+            </Complication>
+            <Complication type="LONG_TEXT">
+                <PartText x="0" y="0" width="380" height="86">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="80" weight="BOLD"
+                            color="#ff69f0ae">
+                            <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="140" y="4" width="100" height="100">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="LARGE_IMAGE">
+                <PartImage x="40" y="0" width="300" height="108">
+                    <Image resource="[COMPLICATION.LARGE_IMAGE]" />
+                </PartImage>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Glucose chart (JugglucoNG complication) -->
+        <ComplicationSlot x="55" y="254" width="340" height="92"
+            slotId="2" displayName="chart_slot_label"
+            supportedTypes="LARGE_IMAGE SMALL_IMAGE LONG_TEXT EMPTY">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <DefaultProviderPolicy
+                primaryProvider="tk.glucodata.ng/tk.glucodata.glucosecomplication.ChartDataSourceService"
+                primaryProviderType="LARGE_IMAGE"
+                defaultSystemProvider="EMPTY"
+                defaultSystemProviderType="LARGE_IMAGE" />
+            <BoundingBox x="0" y="0" width="340" height="92" outlinePadding="2.0" />
+            <Complication type="LARGE_IMAGE">
+                <PartImage x="0" y="0" width="340" height="92">
+                    <Image resource="[COMPLICATION.LARGE_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="0" y="0" width="340" height="92">
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+            </Complication>
+            <Complication type="LONG_TEXT">
+                <PartText x="0" y="24" width="340" height="44">
+                    <Text align="CENTER" ellipsis="TRUE">
+                        <Font family="SYNC_TO_DEVICE" size="30" color="#ff69f0ae">
+                            <Template><![CDATA[%s]]><Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <!-- Battery -->
+        <PartText x="60" y="362" width="150" height="38">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="28" color="#ffb0bec5">
+                    <Template><![CDATA[%d%%]]><Parameter expression="[BATTERY_PERCENT]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <!-- Steps -->
+        <PartText x="230" y="362" width="170" height="38">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="28" color="#ffb0bec5">
+                    <Template><![CDATA[%d %s]]><Parameter expression="[STEP_COUNT]" /><Parameter expression="steps_label" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+    </Scene>
+</WatchFace>
