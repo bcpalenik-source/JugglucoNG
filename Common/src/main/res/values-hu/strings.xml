@@ -3824,4 +3824,10 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="health_connect_section_import">Importálás</string>
     <string name="health_connect_manage_permissions_title">Engedélyek kezelése</string>
     <string name="health_connect_manage_permissions_with_count">Engedélyek kezelése (%1$d/%2$d)</string>
+    <string name="instara_sensor_desc">Adja meg a szenzorra nyomtatott 8 karakteres kódot</string>
+    <string name="instara_sn_hint">Szenzorkód</string>
+    <string name="instara_sn_invalid">Adja meg a szenzorra nyomtatott 8 karakteres kódot</string>
+    <string name="instara_activation_time">A szenzor aktiválási ideje (opcionális)</string>
+    <string name="instara_connecting">Várakozás a szenzorra</string>
+    <string name="instara_saved">Szenzor mentve — a Juggluco továbbra is megpróbál csatlakozni</string>
 </resources>

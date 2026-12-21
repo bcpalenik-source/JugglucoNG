@@ -3746,4 +3746,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Importa</string>
     <string name="health_connect_manage_permissions_title">Gestisci autorizzazioni</string>
     <string name="health_connect_manage_permissions_with_count">Gestisci autorizzazioni (%1$d/%2$d)</string>
+    <string name="instara_sensor_desc">Inserisci il codice di 8 caratteri stampato sul sensore</string>
+    <string name="instara_sn_hint">Codice sensore</string>
+    <string name="instara_sn_invalid">Inserisci il codice di 8 caratteri stampato sul sensore</string>
+    <string name="instara_activation_time">Ora di attivazione del sensore (facoltativa)</string>
+    <string name="instara_connecting">In attesa del sensore</string>
+    <string name="instara_saved">Sensore salvato — Juggluco continuerà a provare a connettersi</string>
 </resources>
