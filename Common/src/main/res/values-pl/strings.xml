@@ -3816,4 +3816,10 @@
     <string name="health_connect_section_import">Import</string>
     <string name="health_connect_manage_permissions_title">Zarządzaj uprawnieniami</string>
     <string name="health_connect_manage_permissions_with_count">Zarządzaj uprawnieniami (%1$d/%2$d)</string>
+    <string name="instara_sensor_desc">Wpisz 8-znakowy kod wydrukowany na czujniku</string>
+    <string name="instara_sn_hint">Kod czujnika</string>
+    <string name="instara_sn_invalid">Wpisz 8-znakowy kod wydrukowany na czujniku</string>
+    <string name="instara_activation_time">Czas aktywacji czujnika (opcjonalnie)</string>
+    <string name="instara_connecting">Oczekiwanie na czujnik</string>
+    <string name="instara_saved">Czujnik zapisany — Juggluco będzie nadal próbować się połączyć</string>
 </resources>

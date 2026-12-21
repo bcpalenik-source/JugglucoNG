@@ -3856,4 +3856,10 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="health_connect_section_import">Импорт</string>
     <string name="health_connect_manage_permissions_title">Зөвшөөрөл удирдах</string>
     <string name="health_connect_manage_permissions_with_count">Зөвшөөрөл удирдах (%1$d/%2$d)</string>
+    <string name="instara_sensor_desc">Мэдрэгч дээр хэвлэгдсэн 8 тэмдэгттэй кодыг оруулна уу</string>
+    <string name="instara_sn_hint">Мэдрэгчийн код</string>
+    <string name="instara_sn_invalid">Мэдрэгч дээр хэвлэгдсэн 8 тэмдэгттэй кодыг оруулна уу</string>
+    <string name="instara_activation_time">Мэдрэгчийг идэвхжүүлсэн цаг (сонголтоор)</string>
+    <string name="instara_connecting">Мэдрэгчийг хүлээж байна</string>
+    <string name="instara_saved">Мэдрэгч хадгалагдлаа — Juggluco холбогдохыг оролдох болно</string>
 </resources>
