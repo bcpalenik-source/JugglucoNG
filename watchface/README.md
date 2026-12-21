@@ -28,7 +28,17 @@ poskytovatelia, takže po inštalácii netreba nič ručne vyberať.
    neprepíše JugglucoNG v telefóne ani v hodinkách a bežiaceho
    senzora sa nedotkne.
 3. V hodinkách podrž prst na súčasnom ciferníku, posuň sa na koniec
-   a cez `+ / Pridať nový` vyber **JugglucoNG**.
+   a cez `+ / Pridať nový` vyber **JugglucoNG ciferník**.
+
+Poznámka k výberu ciferníkov: dlhé stlačenie ukazuje len obľúbené
+ciferníky. Ostatné ciferníky nie sú zmazané — sú na konci zoznamu
+pod `+ / Pridať nový`, prípadne v **Nastavenia → Displej → Ciferník**.
+Ak by zoznam ukazoval naozaj len tento ciferník, reštartuj hodinky;
+krajná možnosť je odinštalovať balík ciferníka v
+**Nastavenia → Aplikácie** (verzia `0.x-test`, veľkosť pár kB — nie
+samotnú aplikáciu JugglucoNG) a nainštalovať ho znova. Každý testovací
+build je podpísaný novým testovacím kľúčom, takže nová verzia sa
+nedá nainštalovať cez starú — starú treba najprv odinštalovať.
 
 ## Build
 

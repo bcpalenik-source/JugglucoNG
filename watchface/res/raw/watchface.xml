@@ -73,6 +73,15 @@
                     </Compare>
                 </Condition>
             </Complication>
+            <Complication type="EMPTY">
+                <PartText x="0" y="24" width="380" height="44">
+                    <Text align="CENTER">
+                        <Font family="SYNC_TO_DEVICE" size="30" color="#ffb0bec5">
+                            <Template><![CDATA[--]]></Template>
+                        </Font>
+                    </Text>
+                </PartText>
+            </Complication>
             <Complication type="LONG_TEXT">
                 <PartText x="0" y="0" width="380" height="86">
                     <Text align="CENTER" ellipsis="TRUE">
@@ -115,6 +124,15 @@
                 <PartImage x="0" y="0" width="340" height="92">
                     <Image resource="[COMPLICATION.SMALL_IMAGE]" />
                 </PartImage>
+            </Complication>
+            <Complication type="EMPTY">
+                <PartText x="0" y="24" width="340" height="44">
+                    <Text align="CENTER">
+                        <Font family="SYNC_TO_DEVICE" size="24" color="#ffb0bec5">
+                            <Template><![CDATA[--]]></Template>
+                        </Font>
+                    </Text>
+                </PartText>
             </Complication>
             <Complication type="LONG_TEXT">
                 <PartText x="0" y="24" width="340" height="44">
