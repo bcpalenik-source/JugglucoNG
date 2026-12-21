@@ -1,0 +1,59 @@
+# Test build of the experimental Instara G1 driver (upstream PR #1011)
+# merged onto current main, with own sensor artwork and Slovak strings.
+# Debug APK (applicationId suffix .debug, installs next to the regular app
+# and over the previous Instara test app). Read-only token, no secrets.
+name: Instara aktualna test build
+
+on:
+  push:
+    branches: [instara-aktualna]
+    paths: ['.github/workflows/instara-aktualna-build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instara-aktualna-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'bcpalenik-source/JugglucoNG'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install NDK and CMake
+        run: scripts/dist/install-sdk.sh
+
+      - name: Restore checksummed JNI inputs
+        run: scripts/restore-build-inputs.sh
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Run phone unit tests
+        run: ./gradlew :Common:testMobileDebugUnitTest --no-daemon --stacktrace
+
+      - name: Assemble phone debug APK (arm64)
+        run: |
+          ./gradlew :Common:assembleMobileDebug \
+            -PjugglucoAbi=arm64-v8a \
+            --no-daemon --stacktrace
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: instara-aktualna-apk
+          path: Common/build/outputs/apk/mobile/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
