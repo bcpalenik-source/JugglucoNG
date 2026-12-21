@@ -411,6 +411,7 @@ internal fun DrawScope.drawSensor(type: SensorType, tones: SensorTones) {
                     SensorType.CARESENS_AIR -> drawCareSensAir(turned)
                     SensorType.MQ -> drawMq(turned)
                     SensorType.MEDTRUM -> drawMedtrum(turned)
+                    SensorType.INSTARA -> drawInstara(turned)
                 }
             }
         }
@@ -434,6 +435,7 @@ internal val SensorType.tilt: Float
         SensorType.CARESENS_AIR -> -9f
         SensorType.MQ -> -8f
         SensorType.MEDTRUM -> 10f
+        SensorType.INSTARA -> -10f
     }
 
 // ---- The view ----
@@ -1394,5 +1396,54 @@ private fun DrawScope.drawMq(tones: SensorTones) = seated(tones, 14.5f) {
 private fun DrawScope.drawMedtrum(tones: SensorTones) = seated(tones, 7f) {
     glass(tones, circle(7.5f, Offset(0f, -34f)), thickness = 1.6f)
     part(tones, roundRect(46f, 72f, 11f), thickness = 7f, bevel = 5.5f)
+}
+
+/**
+ * Instara G1, traced from a top-down photo of the sensor beside its applicator: 27.5 x 20 x
+ * 4.5 mm, a plain warm-white rounded oval, its edge rounded over and its face gently domed. The
+ * one feature is the small round metal filament port, right of centre and a quarter of the way
+ * down from the top, its key slot reaching in from the left. The adhesive patch it is worn on
+ * is tape, not part of the device, so it is not drawn.
+ */
+private fun DrawScope.drawInstara(tones: SensorTones) = seated(tones, 11.8f) {
+    val warm = tones.warm()
+    part(warm, roundRect(52f, 72f, 23f), thickness = 11.8f, bevel = 5.5f, dome = true) {
+        val port = Offset(13f, -19f)
+        val reach = 4.6f
+        recess(
+            warm,
+            Path().apply { addOval(Rect(port.x - reach, port.y - reach, port.x + reach, port.y + reach)) },
+            depth = 0.6f,
+            floor = lerp(warm.wall, warm.ink, 0.3f),
+        )
+        drawCircle(
+            Brush.radialGradient(
+                0f to lerp(tones.highlight, warm.wall, 0.25f),
+                1f to lerp(warm.wall, tones.ink, 0.35f),
+                center = port + tones.ground(-1.4f, -1.4f),
+                radius = reach * 1.25f,
+            ),
+            reach * 0.82f,
+            port,
+        )
+        // The key slot reaching into the port from its left, as in the photo.
+        pit(tones, roundRect(4.6f, 1.5f, 0.7f, port + Offset(-1.6f, 0f))(0f), depth = 0.4f)
+        drawRoundRect(
+            lerp(tones.highlight, warm.wall, 0.3f),
+            port + Offset(-0.4f, -1f),
+            Size(2f, 2f),
+            CornerRadius(0.4f),
+        )
+        pit(tones, roundRect(1.1f, 1.1f, 0.3f, port + Offset(0.6f, 0f))(0f), depth = 0.3f)
+        drawArc(
+            color = tones.glint.copy(alpha = 0.75f),
+            startAngle = 200f - tones.turn,
+            sweepAngle = 80f,
+            useCenter = false,
+            topLeft = port - Offset(reach * 0.92f, reach * 0.92f),
+            size = Size(reach * 1.84f, reach * 1.84f),
+            style = Stroke(width = 0.6f, cap = StrokeCap.Round),
+        )
+    }
 }
 
