@@ -3917,4 +3917,10 @@
     <string name="health_connect_section_import">导入</string>
     <string name="health_connect_manage_permissions_title">管理权限</string>
     <string name="health_connect_manage_permissions_with_count">管理权限 (%1$d/%2$d)</string>
+    <string name="instara_sensor_desc">输入传感器上印刷的8位代码</string>
+    <string name="instara_sn_hint">传感器代码</string>
+    <string name="instara_sn_invalid">输入传感器上印刷的8位代码</string>
+    <string name="instara_activation_time">传感器激活时间（可选）</string>
+    <string name="instara_connecting">正在等待传感器</string>
+    <string name="instara_saved">传感器已保存 — Juggluco 将继续尝试连接</string>
 </resources>

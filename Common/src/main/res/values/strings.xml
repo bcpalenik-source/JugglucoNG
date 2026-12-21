@@ -4081,4 +4081,13 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Import</string>
     <string name="health_connect_manage_permissions_title">Manage permissions</string>
     <string name="health_connect_manage_permissions_with_count">Manage permissions (%1$d/%2$d)</string>
+    <string name="sensor_vendor_instara" translatable="false">Instara</string>
+    <string name="instara_sensor" translatable="false">Instara G1</string>
+    <string name="instara_sensor_models" translatable="false">G1</string>
+    <string name="instara_sensor_desc">Enter the 8-character code printed on the sensor</string>
+    <string name="instara_sn_hint">Sensor code</string>
+    <string name="instara_sn_invalid">Enter the 8-character code printed on the sensor</string>
+    <string name="instara_activation_time">Sensor activation time (optional)</string>
+    <string name="instara_connecting">Waiting for the sensor</string>
+    <string name="instara_saved">Sensor saved — Juggluco will keep trying to connect</string>
 </resources>
