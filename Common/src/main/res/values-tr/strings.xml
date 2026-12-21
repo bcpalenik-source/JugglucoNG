@@ -3782,4 +3782,10 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="health_connect_section_import">İçe aktar</string>
     <string name="health_connect_manage_permissions_title">İzinleri yönet</string>
     <string name="health_connect_manage_permissions_with_count">İzinleri yönet (%1$d/%2$d)</string>
+    <string name="instara_sensor_desc">Sensörde yazan 8 karakterli kodu girin</string>
+    <string name="instara_sn_hint">Sensör kodu</string>
+    <string name="instara_sn_invalid">Sensörde yazan 8 karakterli kodu girin</string>
+    <string name="instara_activation_time">Sensör etkinleştirme saati (isteğe bağlı)</string>
+    <string name="instara_connecting">Sensör bekleniyor</string>
+    <string name="instara_saved">Sensör kaydedildi — Juggluco bağlanmayı denemeye devam edecek</string>
 </resources>
