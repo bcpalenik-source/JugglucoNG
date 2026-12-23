@@ -406,7 +406,9 @@ fun DashboardScreen(
     val predictionHorizonMinutes by viewModel.predictionHorizonMinutes.collectAsStateWithLifecycle()
     val journalEntries by viewModel.journalEntries.collectAsStateWithLifecycle()
     val healthConnectActivityEnabled by viewModel.journalHealthConnectActivityEnabled.collectAsStateWithLifecycle()
+    val healthConnectBloodPressureEnabled by viewModel.journalHealthConnectBloodPressureEnabled.collectAsStateWithLifecycle()
     val heartRateChartView by viewModel.heartRateChartView.collectAsStateWithLifecycle()
+    val restingHeartRateEnabled by viewModel.journalHealthConnectRestingHeartRateEnabled.collectAsStateWithLifecycle()
     val journalTempBasals by viewModel.journalTempBasals.collectAsStateWithLifecycle()
     val journalDashboardHiddenTypes by viewModel.journalDashboardHiddenTypes.collectAsStateWithLifecycle()
     val journalInsulinPresets by viewModel.journalInsulinPresets.collectAsStateWithLifecycle()
@@ -506,12 +508,37 @@ fun DashboardScreen(
     val scopedJournalEntries = remember(journalEnabled, journalEntries) {
         if (!journalEnabled) emptyList() else journalEntries
     }
+    val activityChartHistory = LocalActivityChartHistory.current
+    val healthConnectBloodPressure = rememberHealthConnectBloodPressure(
+        enabled = healthConnectBloodPressureEnabled,
+        pairRestingPulse = restingHeartRateEnabled,
+    )
+    val bloodPressureFallbackTitle = stringResource(R.string.journal_type_blood_pressure)
     // What the main screen draws: the types the journal settings leave shown, plus the AAPS
-    // temp basal icicles. Hiding is visual only — IOB, COB, the prediction and the dose
-    // hints below keep reading scopedJournalEntries, so a hidden bolus still counts.
-    val dashboardJournalEntries = remember(scopedJournalEntries, journalDashboardHiddenTypes) {
+    // temp basal icicles and live read-only Health Connect blood pressure measurements. Hiding
+    // is visual only — IOB, COB, the prediction and the dose hints below keep reading
+    // scopedJournalEntries, so a hidden bolus still counts.
+    val baseDashboardJournalEntries = remember(scopedJournalEntries, journalDashboardHiddenTypes) {
         JournalDashboardVisibility.visible(scopedJournalEntries, journalDashboardHiddenTypes)
             .filterNot { it.isRawHealthConnectStepBatch() }
+    }
+    val showHealthConnectBloodPressure = healthConnectBloodPressureEnabled &&
+        JournalEntryType.BLOOD_PRESSURE !in journalDashboardHiddenTypes
+    val dashboardJournalEntries = remember(
+        baseDashboardJournalEntries,
+        showHealthConnectBloodPressure,
+        healthConnectBloodPressure,
+        bloodPressureFallbackTitle,
+    ) {
+        if (!showHealthConnectBloodPressure) {
+            baseDashboardJournalEntries
+        } else {
+            tk.glucodata.mergeJournalEntriesWithBloodPressure(
+                baseDashboardJournalEntries,
+                healthConnectBloodPressure,
+                bloodPressureFallbackTitle,
+            )
+        }
     }
     val showHealthConnectActivity = journalEnabled && healthConnectActivityEnabled &&
         JournalEntryType.ACTIVITY !in journalDashboardHiddenTypes
@@ -529,8 +556,17 @@ fun DashboardScreen(
     // and keying on it rebuilt the list — and so recomposed the chart — on every
     // new reading, once a minute, for an identical result.
     val journalMarkerLocales = LocalConfiguration.current.locales
-    val journalRowMarkers = remember(journalEnabled, dashboardJournalEntries, journalPresetsById, journalFoodsById, unit, context, journalMarkerLocales) {
-        if (!journalEnabled || dashboardJournalEntries.isEmpty()) {
+    val journalRowMarkers = remember(
+        journalEnabled,
+        showHealthConnectBloodPressure,
+        dashboardJournalEntries,
+        journalPresetsById,
+        journalFoodsById,
+        unit,
+        context,
+        journalMarkerLocales,
+    ) {
+        if ((!journalEnabled && !showHealthConnectBloodPressure) || dashboardJournalEntries.isEmpty()) {
             emptyList()
         } else {
             buildJournalChartMarkers(dashboardJournalEntries, journalPresetsById, unit, journalFoodsById, context = context)
@@ -769,6 +805,11 @@ fun DashboardScreen(
         }
     }
     val journalEntriesById = remember(scopedJournalEntries) { scopedJournalEntries.associateBy { it.id } }
+    val onDashboardVisibleRangeChanged: (Long, Long) -> Unit = { startMs, endMs ->
+        viewModel.onChartViewportChanged(startMs, endMs)
+        activityChartHistory?.requestBloodPressureRange(startMs, endMs)
+        activityChartHistory?.requestRestingHeartRateRange(startMs, endMs)
+    }
     val isMmolUnit = remember(unit) { tk.glucodata.ui.util.GlucoseFormatter.isMmol(unit) }
     val journalActionSuggestedDisplayValue = remember(journalActionSuggestedGlucoseMgDl, isMmolUnit) {
         journalActionSuggestedGlucoseMgDl?.let {
@@ -782,6 +823,12 @@ fun DashboardScreen(
         if (withHaptic) {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
+    }
+    fun openJournalEntry(entry: JournalEntry) {
+        if (entry.type == JournalEntryType.BLOOD_PRESSURE) return
+        lastJournalType = entry.type
+        clearJournalAction()
+        journalEditorRequest = JournalEditorRequest(entry.type, entry.timestamp, entry)
     }
     fun showJournalAction(suggestion: ChartTimelineTapSuggestion) {
         if (!journalEditable) return
@@ -1581,11 +1628,7 @@ fun DashboardScreen(
                                 journalEntries = row.entries,
                                 journalPresetsById = journalPresetsById,
                                 journalFoodsById = journalFoodsById,
-                                onJournalEntryClick = { entry ->
-                                    lastJournalType = entry.type
-                                    clearJournalAction()
-                                    journalEditorRequest = JournalEditorRequest(entry.type, entry.timestamp, entry)
-                                },
+                                onJournalEntryClick = ::openJournalEntry,
                                 onAddJournalEntry = {
                                     clearJournalAction()
                                     journalEditorRequest = JournalEditorRequest(lastJournalType, row.timestamp)
@@ -1850,11 +1893,7 @@ fun DashboardScreen(
                                 journalEntries = recentReadingJournalEntries[item.timestamp].orEmpty(),
                                 journalPresetsById = journalPresetsById,
                                 journalChipExpanded = false,
-                                onJournalEntryClick = { entry ->
-                                    lastJournalType = entry.type
-                                    clearJournalAction()
-                                    journalEditorRequest = JournalEditorRequest(entry.type, entry.timestamp, entry)
-                                },
+                                onJournalEntryClick = ::openJournalEntry,
                                 showLeadingAction = journalEnabled,
                                 leadingActionEmphasis = if (index == 0) 1f else 0.38f,
                                 onLeadingActionClick = if (journalEnabled) {
@@ -1941,13 +1980,14 @@ fun DashboardScreen(
                                         selectionRevision = loadedHistory.selectionRevision,
                                         primarySensorId = sensorName,
                                         dataBounds = chartDataBounds,
-                                        onVisibleRangeChanged = viewModel::onChartViewportChanged,
+                                        onVisibleRangeChanged = onDashboardVisibleRangeChanged,
                                         multiSensorDisplay = chartSensors,
                                         mainSensorOwnership = mainSensorOwnership,
                                         peerPredictionSeries = peerPredictionSeries,
                                         journalMarkers = journalChartMarkers,
                                         healthConnectActivity = showHealthConnectActivity,
                                         heartRateView = heartRateChartView,
+                                        restingHeartRateEnabled = restingHeartRateEnabled,
                                         healthConnectExerciseEntries = healthConnectExerciseEntries,
                                         activeInsulinSummary = activeInsulinSummary,
                                         activeCarbsGrams = activeCarbsGrams,
@@ -1999,11 +2039,7 @@ fun DashboardScreen(
                                         journalActionAnchor = journalActionAnchor,
                                         onDismissJournalAction = { clearJournalAction() },
                                         onJournalMarkerClick = { entryId ->
-                                            journalEntriesById[entryId]?.let { entry ->
-                                                clearJournalAction()
-                                                lastJournalType = entry.type
-                                                journalEditorRequest = JournalEditorRequest(entry.type, entry.timestamp, entry)
-                                            }
+                                            journalEntriesById[entryId]?.let(::openJournalEntry)
                                         },
                                         onViewportSnapshotChanged = { dashboardChartViewport[0] = it }
                                     )
@@ -2214,13 +2250,14 @@ fun DashboardScreen(
                                     selectionRevision = loadedHistory.selectionRevision,
                                     primarySensorId = sensorName,
                                     dataBounds = chartDataBounds,
-                                    onVisibleRangeChanged = viewModel::onChartViewportChanged,
+                                    onVisibleRangeChanged = onDashboardVisibleRangeChanged,
                                     multiSensorDisplay = chartSensors,
                                     mainSensorOwnership = mainSensorOwnership,
                                     peerPredictionSeries = peerPredictionSeries,
                                     journalMarkers = journalChartMarkers,
                                     healthConnectActivity = showHealthConnectActivity,
                                     heartRateView = heartRateChartView,
+                                    restingHeartRateEnabled = restingHeartRateEnabled,
                                     healthConnectExerciseEntries = healthConnectExerciseEntries,
                                     activeInsulinSummary = activeInsulinSummary,
                                     activeCarbsGrams = activeCarbsGrams,
@@ -2276,11 +2313,7 @@ fun DashboardScreen(
                                     journalActionAnchor = journalActionAnchor,
                                     onDismissJournalAction = { clearJournalAction() },
                                     onJournalMarkerClick = { entryId ->
-                                        journalEntriesById[entryId]?.let { entry ->
-                                            clearJournalAction()
-                                            lastJournalType = entry.type
-                                            journalEditorRequest = JournalEditorRequest(entry.type, entry.timestamp, entry)
-                                        }
+                                        journalEntriesById[entryId]?.let(::openJournalEntry)
                                     },
                                     onViewportSnapshotChanged = { dashboardChartViewport[0] = it }
                                 )
@@ -2350,11 +2383,7 @@ fun DashboardScreen(
                                 journalEntries = row.entries,
                                 journalPresetsById = journalPresetsById,
                                 journalFoodsById = journalFoodsById,
-                                onJournalEntryClick = { entry ->
-                                    lastJournalType = entry.type
-                                    clearJournalAction()
-                                    journalEditorRequest = JournalEditorRequest(entry.type, entry.timestamp, entry)
-                                },
+                                onJournalEntryClick = ::openJournalEntry,
                                 onAddJournalEntry = {
                                     clearJournalAction()
                                     journalEditorRequest = JournalEditorRequest(lastJournalType, row.timestamp)
@@ -2408,11 +2437,7 @@ fun DashboardScreen(
                                     journalEntries = recentReadingJournalEntries[item.timestamp].orEmpty(),
                                     journalPresetsById = journalPresetsById,
                                     journalChipExpanded = false,
-                                    onJournalEntryClick = { entry ->
-                                        lastJournalType = entry.type
-                                        clearJournalAction()
-                                        journalEditorRequest = JournalEditorRequest(entry.type, entry.timestamp, entry)
-                                    },
+                                    onJournalEntryClick = ::openJournalEntry,
                                     showLeadingAction = journalEnabled,
                                     leadingActionEmphasis = if (index == 0) 1f else 0.38f,
                                     onLeadingActionClick = if (journalEnabled) {
