@@ -1,3 +1,4 @@
+# Rebuild on current main (2026-12-23).
 # Test build of the experimental Instara G1 driver (upstream PR #1011)
 # merged onto current main, with own sensor artwork and Slovak strings.
 # Debug APK (applicationId suffix .debug, installs next to the regular app
