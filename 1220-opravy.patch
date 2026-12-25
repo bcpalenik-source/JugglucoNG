@@ -1,0 +1,279 @@
+From 49abe70111a50ea0cd815c458162669a4eff712b Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Peter=20P=C3=A1len=C3=ADk?= <bcpalenik@gmail.com>
+Date: Fri, 25 Dec 2026 16:39:50 +0000
+Subject: [PATCH] Fix meal-photo corrections, camera retry and abandoned model
+ downloads
+
+---
+ .../tk/glucodata/ui/journal/MealFrames.kt     | 22 +++++++++++++++++++
+ .../ui/journal/MealInferenceService.kt        | 13 ++++++++++-
+ .../glucodata/ui/journal/MealPhotoCamera.kt   | 16 ++++++++++++--
+ .../glucodata/ui/journal/MealPhotoDialog.kt   |  9 +++++++-
+ .../glucodata/ui/journal/MealPhotoReview.kt   |  4 +++-
+ .../tk/glucodata/ui/journal/MealResult.kt     | 11 +++++++---
+ .../ui/journal/MealPhotoDialogTests.kt        | 12 ++++++++++
+ .../glucodata/ui/journal/MealPipelineTests.kt | 22 +++++++++++++++++++
+ 8 files changed, 101 insertions(+), 8 deletions(-)
+
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealFrames.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealFrames.kt
+index ad6379f..fd582b0 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealFrames.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealFrames.kt
+@@ -29,6 +29,7 @@ internal class MealFrameGate {
+     private var first: MealPose? = null
+     private var last = 0L
+     private var count = 0
++    private var pending: Triple<Int, MealPose?, Long>? = null
+ 
+     fun eligible(now: Long, pose: MealPose, focused: Boolean, still: Boolean): Boolean {
+         if (count >= 2 || !focused || !still || first?.let { now - last < 3500 || it.degrees(pose) < 23 } == true) {
+@@ -43,11 +44,28 @@ internal class MealFrameGate {
+     }
+ 
+     fun accept(now: Long, pose: MealPose) {
++        pending = Triple(count, first, last)
+         count++
+         first = pose
+         last = now
+         anchor = null
+     }
++
++    // The slot is spent before the estimate runs. If that estimate is
++    // cancelled or fails, give the slot back so refinement can retry;
++    // commit() keeps it spent once a result is accepted.
++    fun rollback() {
++        val (previousCount, previousFirst, previousLast) = pending ?: return
++        count = previousCount
++        first = previousFirst
++        last = previousLast
++        anchor = null
++        pending = null
++    }
++
++    fun commit() {
++        pending = null
++    }
+ }
+ 
+ // Sparse central luma sample, accounting for CameraX row padding.
+@@ -101,6 +119,10 @@ internal class MealFrames(
+         pose = null
+     }
+ 
++    fun rollback() = gate.rollback()
++
++    fun commit() = gate.commit()
++
+     override fun onSensorChanged(event: SensorEvent) {
+         if (event.sensor.type == Sensor.TYPE_GYROSCOPE) {
+             val (x, y, z) = event.values
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealInferenceService.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealInferenceService.kt
+index ed36629..5321108 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealInferenceService.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealInferenceService.kt
+@@ -42,6 +42,17 @@ private const val SIZE = 2481831936L
+ private const val SCHEMA = """{"type":"object","properties":{"vessel":{"type":"string"},"items":{"type":"array","maxItems":12,"items":{"type":"object","properties":{"name":{"type":"string"},"preparation":{"type":"string"},"grams":{"type":"integer"}},"required":["name","preparation","grams"]}}},"required":["vessel","items"]}"""
+ 
+ internal fun Context.mealModel() = File(noBackupFilesDir, "$REVISION-$MODEL")
++internal fun Context.mealModelPart() = File(noBackupFilesDir, "$MODEL.part")
++
++// Process death during the download leaves the .part file behind. The picker
++// only checks the completed model, so reclaim the partial file when the
++// feature is reopened instead of letting it occupy gigabytes invisibly.
++internal fun Context.cleanAbandonedMealDownload() {
++    if (downloadLock.isLocked) return
++    val part = mealModelPart()
++    if (part.exists()) part.delete()
++}
++
+ internal fun supportsMealModel() = Build.VERSION.SDK_INT >= 28 && Process.is64Bit()
+ 
+ private val downloadLock = Mutex()
+@@ -54,7 +65,7 @@ internal suspend fun Context.downloadMealModel(progress: (Float) -> Unit) = with
+ 
+ private suspend fun Context.fetchMealModel(progress: (Float) -> Unit) {
+     // Reclaim any partial download left behind by process death before checking space.
+-    val tmp = File(noBackupFilesDir, "$MODEL.part")
++    val tmp = mealModelPart()
+     if (tmp.exists()) check(tmp.delete())
+     check(supportsMealModel() && noBackupFilesDir.usableSpace > SIZE + 512_000_000L)
+     val digest = MessageDigest.getInstance("SHA-256")
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoCamera.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoCamera.kt
+index 480b631..bacca3d 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoCamera.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoCamera.kt
+@@ -77,8 +77,15 @@ internal fun MealPhotoCamera(
+         lateinit var frames: MealFrames
+         frames = MealFrames(context.getSystemService(SensorManager::class.java)) { bitmap ->
+             main.execute {
+-                if (disposed || capturing || processing || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@execute
+-                if (gemma && session == null) return@execute
++                if (disposed || capturing || processing || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
++                    frames.rollback()
++                    return@execute
++                }
++                if (gemma && session == null) {
++                    frames.rollback()
++                    frames.paused = false
++                    return@execute
++                }
+                 processing = true
+                 analysisJob = scope.launch {
+                     try {
+@@ -88,8 +95,13 @@ internal fun MealPhotoCamera(
+                         if (first == null) first = bitmap
+                         currentFrame = bitmap
+                         live = result
++                        frames.commit()
+                         frames.paused = false
+                     } catch (_: Exception) {
++                        // Cancellation (backgrounding) also lands here: return
++                        // the capture slot before rethrowing so the second
++                        // view can be retried after returning to the camera.
++                        frames.rollback()
+                         ensureActive()
+                         failed = true
+                     } finally {
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoDialog.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoDialog.kt
+index 1f41be3..91009de 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoDialog.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoDialog.kt
+@@ -75,6 +75,9 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+     var registration by remember { mutableStateOf(ChatGptSignIn.Registration.NONE) }
+     var loginDenied by remember { mutableStateOf<Int?>(null) }
+ 
++    LaunchedEffect(Unit) {
++        withContext(Dispatchers.IO) { context.cleanAbandonedMealDownload() }
++    }
+     // The local registration outlives the in-memory token. Allow switching accounts
+     // even after a restart or if the session expires while the picker is open.
+     LaunchedEffect(busy) {
+@@ -161,7 +164,11 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+             TextButton(onClick = {
+                 removeModel = false
+                 runTask {
+-                    withContext(Dispatchers.IO) { check(context.mealModel().delete()) }
++                    withContext(Dispatchers.IO) {
++                        val removed = context.mealModel().delete()
++                        context.cleanAbandonedMealDownload()
++                        check(removed)
++                    }
+                     gemma = false
+                     modelReady = false
+                 }
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoReview.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoReview.kt
+index 542c530..d568bfe 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoReview.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoReview.kt
+@@ -163,7 +163,9 @@ internal fun MealPhotoReview(bitmap: Bitmap, initial: MealResult, dismiss: () ->
+                 Text(stringResource(R.string.meal_photo_range, result.cloud.sumOf { it.low }, result.cloud.sumOf { it.high }))
+             }
+             MealPreview(bitmap)
+-            if (result.vessel.isNotBlank()) Text(result.vessel, style = MaterialTheme.typography.labelLarge)
++            if (result.vessel.isNotBlank() && result.vessel != UNKNOWN_VESSEL) {
++                Text(result.vessel, style = MaterialTheme.typography.labelLarge)
++            }
+             result.lines.forEachIndexed { index, line ->
+                 key(index) {
+                     val choice = line.selected
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealResult.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealResult.kt
+index 5f229b8..b89858c 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealResult.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealResult.kt
+@@ -6,13 +6,17 @@ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.withContext
+ import kotlinx.coroutines.withTimeout
+ 
++internal const val UNKNOWN_VESSEL = "unknown"
++
+ internal data class MealResult(
+     val vessel: String,
+     val lines: List<MealLine>,
+     val cloud: List<EstimatedFood> = emptyList(),
+     val gemma: Boolean = false
+ ) {
+-    val plate get() = MealPlate(vessel, lines.map { it.item })
++    // Cloud results carry no vessel. The correction prompt must still send a
++    // valid one, or a reply that keeps it fails MealPlate.checked().
++    val plate get() = MealPlate(vessel.ifBlank { UNKNOWN_VESSEL }, lines.map { it.item })
+     fun revised(rows: List<MealLine>) = copy(lines = rows, cloud = emptyList())
+ }
+ 
+@@ -45,8 +49,9 @@ internal fun MealResult.applyPatch(patch: MealResult): MealResult {
+             if (!old.edited && old.item != change.item) rows[index] = change
+         }
+     }
+-    require(rows != lines || patch.vessel != vessel)
+-    return revised(rows).copy(vessel = patch.vessel)
++    val nextVessel = patch.vessel.takeIf { it.isNotBlank() && it != UNKNOWN_VESSEL } ?: vessel
++    require(rows != lines || nextVessel != vessel)
++    return revised(rows).copy(vessel = nextVessel)
+ }
+ 
+ internal suspend fun reviseMeal(context: Context, result: MealResult, hint: String): MealResult {
+diff --git a/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPhotoDialogTests.kt b/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPhotoDialogTests.kt
+index de7ee16..175d54a 100644
+--- a/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPhotoDialogTests.kt
++++ b/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPhotoDialogTests.kt
+@@ -181,6 +181,18 @@ class MealPhotoDialogTests {
+         assertTrue(!file.exists())
+     }
+ 
++    @Test fun abandonedModelDownloadIsReclaimedWhenPickerOpens() {
++        RuntimeEnvironment.getApplication().mealModel().delete()
++        val part = RuntimeEnvironment.getApplication().mealModelPart()
++        part.writeText("partial download")
++        compose.setContent {
++            JugglucoTheme(ThemeMode.LIGHT) { MealPhotoAction { error("Unexpected confirmation") } }
++        }
++        compose.onNodeWithText("Estimate carbs from a photo").performClick()
++        compose.waitUntil(5000) { !part.exists() }
++        compose.onNodeWithText("Gemma 4 E2B · 2.48 GB").performScrollTo().assertIsDisplayed()
++    }
++
+     @Test fun cancelBeforeSelectionNeverChangesTheDraft() {
+         var applied: String? = null
+         compose.setContent {
+diff --git a/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPipelineTests.kt b/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPipelineTests.kt
+index 375d970..ab0bb45 100644
+--- a/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPipelineTests.kt
++++ b/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPipelineTests.kt
+@@ -57,6 +57,19 @@ class MealPipelineTests {
+         }
+     }
+ 
++    @Test fun cloudResultWithoutVesselCanBeCorrectedLocally() {
++        fun row(name: String, grams: Int) = MealLine(MealIngredient(name, "cooked", grams), emptyList(), null)
++        val cloud = MealResult("", listOf(row("rice", 100)))
++        // The correction prompt sends this plate; a reply keeping the vessel
++        // must pass checked() instead of failing on an empty vessel.
++        assertEquals(UNKNOWN_VESSEL, cloud.plate.checked().vessel)
++        assertTrue(componentPrompt(cloud.plate, "more rice").contains(UNKNOWN_VESSEL))
++        val patch = MealResult(UNKNOWN_VESSEL, listOf(row("rice", 130)))
++        val updated = cloud.applyPatch(patch)
++        assertEquals("", updated.vessel)
++        assertEquals(130, updated.lines.single().item.grams)
++    }
++
+     @Test fun nonFoodInvalidWeightsAndPartialAnswersFailClosed() {
+         val ok = MealPlate("bowl", listOf(MealIngredient("rice", "cooked", 120)))
+         assertEquals(ok, readPlate(ok.json()))
+@@ -86,6 +99,15 @@ class MealPipelineTests {
+         gate.accept(6350, tilt)
+         assertFalse(gate.eligible(12000, level, true, true))
+         assertFalse(gate.eligible(14000, level, true, true))
++        // A cancelled second estimate returns its slot for a retry, while a
++        // committed result keeps both slots spent.
++        gate.rollback()
++        assertFalse(gate.eligible(14000, tilt, true, true))
++        assertTrue(gate.eligible(14350, tilt, true, true))
++        gate.accept(14350, tilt)
++        gate.commit()
++        gate.rollback()
++        assertFalse(gate.eligible(22000, level, true, true))
+         val y = ByteBuffer.allocate(80*64)
+         assertEquals(0.0, sharpness(y, 80, 64, 64), 0.0)
+         for (i in 0 until 64) y.put(i * 80 + 32, 127)
+-- 
+2.43.0
+
