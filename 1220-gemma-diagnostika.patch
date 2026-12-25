@@ -1,0 +1,874 @@
+From 6f1bad204348f9fbdc574a5436e69e7bdb4f9c60 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Peter=20P=C3=A1len=C3=ADk?= <bcpalenik@gmail.com>
+Date: Fri, 25 Dec 2026 21:11:30 +0000
+Subject: [PATCH] Report Gemma meal-photo failures instead of hiding them
+
+---
+ .../ui/journal/MealInferenceService.kt        | 105 ++++++++++++++----
+ .../glucodata/ui/journal/MealPhotoCamera.kt   |   4 +-
+ .../glucodata/ui/journal/MealPhotoDialog.kt   |  26 +++--
+ .../glucodata/ui/journal/MealPhotoReview.kt   |  25 +++--
+ .../src/mobile/res/values-be/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-de/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-es/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-fr/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-hu/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-it/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-mn/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-nl/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-pl/meal_photo.xml   |   6 +-
+ .../mobile/res/values-pt-rBR/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-pt/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-ru/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-sk/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-so/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-sv/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-tr/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-uk/meal_photo.xml   |   6 +-
+ .../src/mobile/res/values-zh/meal_photo.xml   |   6 +-
+ Common/src/mobile/res/values/meal_photo.xml   |   6 +-
+ .../ui/journal/MealPhotoDialogTests.kt        |   3 +-
+ .../glucodata/ui/journal/MealPipelineTests.kt |  16 +++
+ 25 files changed, 233 insertions(+), 60 deletions(-)
+
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealInferenceService.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealInferenceService.kt
+index b59f133..b19eea3 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealInferenceService.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealInferenceService.kt
+@@ -26,14 +26,18 @@ import java.io.File
+ import java.net.URL
+ import java.security.MessageDigest
+ import javax.net.ssl.HttpsURLConnection
++import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.CompletableDeferred
+ import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.TimeoutCancellationException
+ import kotlinx.coroutines.currentCoroutineContext
+ import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.isActive
+ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+ import kotlinx.coroutines.withContext
+ import kotlinx.coroutines.withTimeout
++import tk.glucodata.Log
+ 
+ private const val MODEL = "gemma-4-E2B-it.litertlm"
+ private const val REVISION = "c6a1202a829ddd234650c1adaebfa7215c935c8b"
+@@ -58,6 +62,23 @@ internal fun Context.cleanAbandonedMealDownload() {
+ 
+ internal fun supportsMealModel() = Build.VERSION.SDK_INT >= 28 && Process.is64Bit()
+ 
++// A short, non-sensitive diagnostic code. It deliberately contains only the
++// failing stage and exception type, never the photo, prompt or model reply.
++internal class MealModelFailure(val code: String) : Exception(code)
++
++internal fun mealFailureCode(stage: String, failure: Throwable) =
++    "$stage:${failure.javaClass.simpleName.ifBlank { "unknown" }}"
++
++internal fun readMealReply(result: String?, error: String?): MealPlate {
++    if (!error.isNullOrBlank()) throw MealModelFailure(error)
++    if (result.isNullOrBlank()) throw MealModelFailure("empty-response")
++    return try {
++        readPlate(result)
++    } catch (failure: Exception) {
++        throw MealModelFailure(mealFailureCode("invalid-response", failure))
++    }
++}
++
+ private val downloadLock = Mutex()
+ 
+ internal suspend fun Context.downloadMealModel(progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+@@ -111,6 +132,7 @@ private suspend fun Context.fetchMealModel(progress: (Float) -> Unit) {
+ class MealInferenceService : Service() {
+     private val worker = HandlerThread("MealInference")
+     private var engine: Engine? = null
++    private var initializationFailure: String? = null
+     private lateinit var inbox: Messenger
+ 
+     override fun onCreate() {
+@@ -120,32 +142,53 @@ class MealInferenceService : Service() {
+         val handler = Handler(worker.looper) { request ->
+             val response = Message.obtain(null, request.what)
+             try {
++                val currentEngine = engine
++                    ?: throw MealModelFailure(initializationFailure ?: "initialization-failed")
+                 val parts = buildList {
+                     for (i in 0..1) request.data.getByteArray("frame$i")?.let { add(Content.ImageBytes(it)) }
+                     add(Content.Text(requireNotNull(request.data.getString("prompt"))))
+                 }
+                 val config = ConversationConfig(enableResponseFormat = true, maxOutputToken = 768)
+-                val result = checkNotNull(engine).createConversation(config).use {
++                val result = currentEngine.createConversation(config).use {
+                     it.sendMessage(Contents.of(parts), responseFormat = ResponseFormat.json(SCHEMA))
+                         .contents.contents.filterIsInstance<Content.Text>().single().text
+                 }
+                 if (result.length <= 8192) response.data.putString("result", result)
+-            } catch (_: Exception) {
+-                // Return an empty reply on unsupported devices. Never retry with CPU.
++                else throw MealModelFailure("invalid-response:too-large")
++            } catch (failure: MealModelFailure) {
++                Log.w("MealPhoto", "Gemma failed (${failure.code})")
++                response.data.putString("error", failure.code)
++            } catch (failure: Exception) {
++                // Do not silently turn a broken GPU/model into "no food found".
++                // CPU is deliberately not retried here; report the stage so the
++                // device limitation can be distinguished from a bad reply.
++                val code = mealFailureCode("inference", failure)
++                Log.w("MealPhoto", "Gemma failed ($code)")
++                response.data.putString("error", code)
++            } catch (failure: LinkageError) {
++                val code = mealFailureCode("inference", failure)
++                Log.w("MealPhoto", "Gemma failed ($code)")
++                response.data.putString("error", code)
+             }
+             runCatching { request.replyTo.send(response) }
+             true
+         }
+         inbox = Messenger(handler)
++        // The same HandlerThread serializes initialization before any request
++        // message, so a request never races a half-initialized engine. If
++        // initialization fails, its diagnostic code is returned instead.
+         handler.post {
+             try {
+                 val config = EngineConfig(modelPath = mealModel().path, backend = Backend.GPU(),
+                     visionBackend = Backend.GPU(), cacheDir = codeCacheDir.path, maxNumImages = 2, maxNumTokens = 4096)
+                 engine = Engine(config).apply { initialize() }
+-            } catch (_: Exception) {
+-                // Initialization failed. Requests get an empty reply until the client unbinds.
+-            } catch (_: LinkageError) {
++            } catch (failure: Exception) {
++                initializationFailure = mealFailureCode("initialization", failure)
++                Log.w("MealPhoto", "Gemma failed ($initializationFailure)")
++            } catch (failure: LinkageError) {
+                 // This device cannot load the native GPU runtime.
++                initializationFailure = mealFailureCode("initialization", failure)
++                Log.w("MealPhoto", "Gemma failed ($initializationFailure)")
+             }
+         }
+     }
+@@ -163,7 +206,7 @@ class MealInferenceService : Service() {
+ 
+ internal class MealEngine(private val context: Context) : ServiceConnection, AutoCloseable {
+     private val service = CompletableDeferred<Messenger>()
+-    private var active: CompletableDeferred<String>? = null
++    private var active: CompletableDeferred<Pair<String?, String?>>? = null
+     private var bound = supportsMealModel() && try {
+         context.bindService(Intent(context, MealInferenceService::class.java), this, Context.BIND_AUTO_CREATE)
+     } catch (_: RuntimeException) {
+@@ -175,7 +218,7 @@ internal class MealEngine(private val context: Context) : ServiceConnection, Aut
+     }
+ 
+     override fun onServiceDisconnected(name: ComponentName) {
+-        val failure = IllegalStateException()
++        val failure = MealModelFailure("service-disconnected")
+         service.completeExceptionally(failure)
+         active?.completeExceptionally(failure)
+         close()
+@@ -184,22 +227,40 @@ internal class MealEngine(private val context: Context) : ServiceConnection, Aut
+     override fun onBindingDied(name: ComponentName) = onServiceDisconnected(name)
+     override fun onNullBinding(name: ComponentName) = onServiceDisconnected(name)
+ 
+-    suspend fun run(frames: List<Bitmap>, prompt: String): MealPlate = withTimeout(60_000) {
+-        check(bound && frames.size <= 2 && active == null)
+-        val reply = CompletableDeferred<String>()
++    suspend fun run(frames: List<Bitmap>, prompt: String): MealPlate {
++        if (!bound) throw MealModelFailure("service-unavailable")
++        check(frames.size <= 2 && active == null)
++        val reply = CompletableDeferred<Pair<String?, String?>>()
+         active = reply
+         try {
+-            val request = Message.obtain(null, 1)
+-            request.data.putString("prompt", prompt)
+-            val bytes = withContext(Dispatchers.Default) { frames.map { it.mealJpeg() } }
+-            require(bytes.sumOf { it.size } <= 480_000)
+-            bytes.forEachIndexed { index, image -> request.data.putByteArray("frame$index", image) }
+-            request.replyTo = Messenger(Handler(Looper.getMainLooper()) {
+-                reply.complete(it.data.getString("result").orEmpty())
+-                true
+-            })
+-            service.await().send(request)
+-            readPlate(reply.await())
++            return withTimeout(60_000) {
++                val request = Message.obtain(null, 1)
++                request.data.putString("prompt", prompt)
++                val bytes = withContext(Dispatchers.Default) { frames.map { it.mealJpeg() } }
++                require(bytes.sumOf { it.size } <= 480_000)
++                bytes.forEachIndexed { index, image -> request.data.putByteArray("frame$index", image) }
++                request.replyTo = Messenger(Handler(Looper.getMainLooper()) {
++                    reply.complete(it.data.getString("result") to it.data.getString("error"))
++                    true
++                })
++                try {
++                    service.await().send(request)
++                } catch (failure: MealModelFailure) {
++                    throw failure
++                } catch (failure: CancellationException) {
++                    throw failure
++                } catch (failure: Exception) {
++                    throw MealModelFailure(mealFailureCode("service-send", failure))
++                }
++                val (result, error) = reply.await()
++                readMealReply(result, error)
++            }
++        } catch (failure: TimeoutCancellationException) {
++            // A caller cancellation must stay a cancellation; only the
++            // 60-second model timeout becomes a user-visible diagnostic.
++            if (!currentCoroutineContext().isActive) throw failure
++            Log.w("MealPhoto", "Gemma failed (timeout)")
++            throw MealModelFailure("timeout")
+         } finally {
+             active = null
+         }
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoCamera.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoCamera.kt
+index 63f7cf8..8785848 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoCamera.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoCamera.kt
+@@ -94,8 +94,10 @@ internal fun MealPhotoCamera(
+                         currentFrame = bitmap
+                         live = result
+                         accepted = true
+-                    } catch (_: Exception) {
++                    } catch (failure: Exception) {
+                         ensureActive()
++                        Log.w("MealPhoto", "Live meal analysis failed (" +
++                            ((failure as? MealModelFailure)?.code ?: failure.javaClass.simpleName) + ")")
+                         // A real provider failure falls back to the manual shutter.
+                         failed = true
+                         frames.paused = true
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoDialog.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoDialog.kt
+index 91009de..5e97925 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoDialog.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoDialog.kt
+@@ -69,7 +69,7 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+     var offerDownload by remember { mutableStateOf(false) }
+     var progress by remember { mutableStateOf<Float?>(null) }
+     var busy by remember { mutableStateOf(false) }
+-    var error by remember { mutableStateOf<Int?>(null) }
++    var error by remember { mutableStateOf<Pair<Int, String?>?>(null) }
+     var download by remember { mutableStateOf(false) }
+     var signedIn by remember { mutableStateOf(ChatGptSignIn.token() != null) }
+     var registration by remember { mutableStateOf(ChatGptSignIn.Registration.NONE) }
+@@ -86,7 +86,7 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+                 registration = ChatGptSignIn.registrationState(context)
+             } catch (_: Exception) {
+                 ensureActive()
+-                error = R.string.status_connection_failed
++                error = R.string.status_connection_failed to null
+             }
+         }
+     }
+@@ -105,10 +105,13 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+             try {
+                 action()
+             } catch (_: NanoUnavailable) {
+-                error = R.string.meal_photo_unavailable
++                error = R.string.meal_photo_unavailable to null
++            } catch (failure: MealModelFailure) {
++                ensureActive()
++                error = R.string.meal_photo_gemma_failed to failure.code
+             } catch (_: Exception) {
+                 ensureActive()
+-                error = failure
++                error = failure to null
+             } finally {
+                 signedIn = ChatGptSignIn.token() != null
+                 busy = false
+@@ -118,7 +121,7 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+ 
+     var cameraOpen by remember { mutableStateOf(false) }
+     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+-        if (allowed) cameraOpen = true else error = R.string.meal_photo_read_error
++        if (allowed) cameraOpen = true else error = R.string.meal_photo_read_error to null
+     }
+     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+         if (uri != null) runTask(R.string.meal_photo_read_error) { photo = readMealPhoto(context, uri) }
+@@ -134,7 +137,7 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+             onDismiss = { cameraOpen = false },
+             onFailure = {
+                 cameraOpen = false
+-                error = R.string.meal_photo_read_error
++                error = R.string.meal_photo_read_error to null
+             },
+             onCaptured = { jpeg ->
+                 cameraOpen = false
+@@ -212,7 +215,12 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+             val bitmap = photo
+             val prompt = mealPrompt(context.resources.configuration.locales[0].toLanguageTag())
+             if (bitmap != null) MealPreview(bitmap)
+-            error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
++            error?.let { (message, detail) ->
++                Text(
++                    if (detail == null) stringResource(message) else stringResource(message, detail),
++                    color = MaterialTheme.colorScheme.error
++                )
++            }
+             when {
+                 busy -> {
+                     val fraction = progress
+@@ -230,7 +238,7 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+                         try {
+                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                         } catch (_: Exception) {
+-                            error = R.string.meal_photo_read_error
++                            error = R.string.meal_photo_read_error to null
+                         }
+                     }
+                 }
+@@ -320,7 +328,7 @@ private fun MealPhotoDialog(dismiss: () -> Unit, confirm: (String) -> Unit) {
+                     onClick = {
+                         try {
+                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://openai.com/policies/privacy-policy/")))
+-                        } catch (_: Exception) { error = R.string.status_connection_failed }
++                        } catch (_: Exception) { error = R.string.status_connection_failed to null }
+                     },
+                     shapes = ButtonDefaults.shapes()
+                 ) { Text(stringResource(R.string.meal_photo_privacy)) }
+diff --git a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoReview.kt b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoReview.kt
+index d568bfe..0b8bdff 100644
+--- a/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoReview.kt
++++ b/Common/src/mobile/java/tk/glucodata/ui/journal/MealPhotoReview.kt
+@@ -80,7 +80,7 @@ internal fun MacroSummary(lines: List<MealLine>, onClick: () -> Unit) {
+                         style = MaterialTheme.typography.headlineSmall, color = accent)
+                     Text(listOf(stringResource(R.string.journal_food_protein_short, grams(values.protein)),
+                         stringResource(R.string.journal_food_fat_short, grams(values.fat)),
+-                        stringResource(R.string.food_fiber) + " " + grams(values.fiber) + " g").joinToString(" · "),
++                        stringResource(R.string.meal_photo_fiber_value, grams(values.fiber))).joinToString(" · "),
+                         style = MaterialTheme.typography.bodyMedium)
+                 }
+             }
+@@ -107,11 +107,11 @@ private fun IngredientEditor(line: MealLine, onChange: (MealLine?) -> Unit) {
+                     if (input.isEmpty()) onChange(line.weight(0))
+                     else input.toIntOrNull()?.takeIf { it in 1..5000 }?.let { onChange(line.weight(it)) }
+                 },
+-                modifier = Modifier.weight(1f), label = { Text(stringResource(R.string.food_weight) + " (g)") },
++                modifier = Modifier.weight(1f), label = { Text(stringResource(R.string.meal_photo_weight_grams)) },
+                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+             )
+             FilledTonalButton(onClick = { onChange(line.weight((line.item.grams + delta).coerceIn(1, 5000))) },
+-                shapes = ButtonDefaults.shapes()) { Text(if (delta > 0) "+25" else "−25") }
++                shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.unit_carbs_value, if (delta > 0) "+25" else "−25")) }
+         }
+     }
+     OutlinedTextField(value = query, onValueChange = { query = it.take(80) }, modifier = Modifier.fillMaxWidth(),
+@@ -123,7 +123,7 @@ private fun IngredientEditor(line: MealLine, onChange: (MealLine?) -> Unit) {
+         }, shapes = ButtonDefaults.shapes()) {
+             Column(Modifier.fillMaxWidth()) {
+                 Text(option.name)
+-                Text(option.source + " · " + stringResource(R.string.food_carbs_value, grams(option.per100.carbs)) + " / 100 g",
++                Text(option.source + " · " + stringResource(R.string.meal_photo_per_100_grams, stringResource(R.string.food_carbs_value, grams(option.per100.carbs))),
+                     style = MaterialTheme.typography.bodySmall)
+             }
+         }
+@@ -141,7 +141,7 @@ internal fun MealPhotoReview(bitmap: Bitmap, initial: MealResult, dismiss: () ->
+     var expanded by remember { mutableIntStateOf(-1) }
+     var hint by remember { mutableStateOf("") }
+     var busy by remember { mutableStateOf(false) }
+-    var failed by remember { mutableStateOf(false) }
++    var failed by remember { mutableStateOf<String?>(null) }
+     var sources by remember { mutableStateOf(false) }
+     var showHint by remember { mutableStateOf(false) }
+     val confirmed = confirmedCarbs(total)
+@@ -215,22 +215,31 @@ internal fun MealPhotoReview(bitmap: Bitmap, initial: MealResult, dismiss: () ->
+                         MealDictation { hint = it.take(240) }
+                         FilledTonalButton(enabled = hint.isNotBlank(), onClick = {
+                             busy = true
+-                            failed = false
++                            failed = null
+                             expanded = -1
+                             scope.launch {
+                                 try {
+                                     update(reviseMeal(context, result, hint))
+                                     hint = ""
+                                     showHint = false
++                                } catch (failure: MealModelFailure) {
++                                    ensureActive()
++                                    failed = failure.code
+                                 } catch (_: Exception) {
+                                     ensureActive()
+-                                    failed = true
++                                    failed = ""
+                                 } finally { busy = false }
+                             }
+                         }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.clone_apply)) }
+                     }
+                 }
+-                if (failed) Text(stringResource(R.string.meal_hint_failed), color = MaterialTheme.colorScheme.error)
++                failed?.let { detail ->
++                    Text(
++                        if (detail.isEmpty()) stringResource(R.string.meal_hint_failed)
++                        else stringResource(R.string.meal_photo_gemma_failed, detail),
++                        color = MaterialTheme.colorScheme.error
++                    )
++                }
+             }
+             TextButton(onClick = { sources = !sources }, shapes = ButtonDefaults.shapes()) {
+                 Text(stringResource(R.string.food_sources))
+diff --git a/Common/src/mobile/res/values-be/meal_photo.xml b/Common/src/mobile/res/values-be/meal_photo.xml
+index 15e4860..cc692eb 100644
+--- a/Common/src/mobile/res/values-be/meal_photo.xml
++++ b/Common/src/mobile/res/values-be/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Зрабіць фота</string>
+     <string name="meal_photo_nano">Gemini Nano на прыладзе</string>
+     <string name="meal_photo_download">Спампаваць Gemini Nano і прааналізаваць</string>
+-    <string name="meal_photo_cloud">ChatGPT выкарыстоўвае ваш тарыф. Пры адпраўцы OpenAI атрымае толькі паказанае фота і запыт на распазнаванне ежы.</string>
++    <string name="meal_photo_cloud">ChatGPT выкарыстоўвае ваш тарыф. Пры адпраўцы OpenAI атрымае толькі паказанае фота і запыт на распазнаванне ежы. OpenAI можа патрабаваць даражэйшы тарыф або дазвол, якога няма ў некаторых уліковых запісаў.</string>
+     <string name="meal_photo_login">Працягнуць з ChatGPT</string>
+     <string name="meal_photo_send">Адправіць фота ў ChatGPT</string>
+     <string name="meal_photo_privacy">Палітыка прыватнасці OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Гаварыць</string>
+     <string name="meal_hint_failed">Не ўдалося прымяніць удакладненне. Змяніце складнікі ўручную.</string>
+     <string name="meal_catalog_carbs">Вугляводы ў даведніку пададзены без клятчаткі.</string>
++    <string name="meal_photo_gemma_failed">Gemma не змагла прааналізаваць гэта фота (%1$s). Паспрабуйце іншае фота або ўвядзіце вугляводы ўручную.</string>
++    <string name="meal_photo_fiber_value">%1$s г клятчаткі</string>
++    <string name="meal_photo_weight_grams">Вага (г)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 г</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-de/meal_photo.xml b/Common/src/mobile/res/values-de/meal_photo.xml
+index 7c3da84..1ee2741 100644
+--- a/Common/src/mobile/res/values-de/meal_photo.xml
++++ b/Common/src/mobile/res/values-de/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Foto aufnehmen</string>
+     <string name="meal_photo_nano">Gemini Nano auf diesem Gerät</string>
+     <string name="meal_photo_download">Gemini Nano herunterladen und analysieren</string>
+-    <string name="meal_photo_cloud">ChatGPT nutzt deinen Tarif. Beim Senden erhält OpenAI nur das angezeigte Foto und eine Anfrage zur Lebensmittelerkennung.</string>
++    <string name="meal_photo_cloud">ChatGPT nutzt deinen Tarif. Beim Senden erhält OpenAI nur das angezeigte Foto und eine Anfrage zur Lebensmittelerkennung. OpenAI kann einen höheren kostenpflichtigen Tarif oder eine Berechtigung verlangen, die manche Konten nicht haben.</string>
+     <string name="meal_photo_login">Weiter mit ChatGPT</string>
+     <string name="meal_photo_send">Foto an ChatGPT senden</string>
+     <string name="meal_photo_privacy">Datenschutz bei OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Sprechen</string>
+     <string name="meal_hint_failed">Das Detail konnte nicht übernommen werden. Bearbeite die Zutaten direkt.</string>
+     <string name="meal_catalog_carbs">Die Kohlenhydratangaben im Katalog enthalten keine Ballaststoffe.</string>
++    <string name="meal_photo_gemma_failed">Gemma konnte dieses Foto nicht analysieren (%1$s). Anderes Foto wählen oder Kohlenhydrate manuell eingeben.</string>
++    <string name="meal_photo_fiber_value">%1$s g Ballaststoffe</string>
++    <string name="meal_photo_weight_grams">Gewicht (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-es/meal_photo.xml b/Common/src/mobile/res/values-es/meal_photo.xml
+index 77454e2..0fa04af 100644
+--- a/Common/src/mobile/res/values-es/meal_photo.xml
++++ b/Common/src/mobile/res/values-es/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Hacer foto</string>
+     <string name="meal_photo_nano">Gemini Nano en este dispositivo</string>
+     <string name="meal_photo_download">Descargar Gemini Nano y analizar</string>
+-    <string name="meal_photo_cloud">ChatGPT usa tu plan. Al enviar, OpenAI solo recibirá la foto mostrada y una solicitud para identificar los alimentos.</string>
++    <string name="meal_photo_cloud">ChatGPT usa tu plan. Al enviar, OpenAI solo recibirá la foto mostrada y una solicitud para identificar los alimentos. OpenAI puede exigir un plan de pago superior o un permiso que algunas cuentas no tienen.</string>
+     <string name="meal_photo_login">Continuar con ChatGPT</string>
+     <string name="meal_photo_send">Enviar foto a ChatGPT</string>
+     <string name="meal_photo_privacy">Privacidad de OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Hablar</string>
+     <string name="meal_hint_failed">No se pudo aplicar el detalle. Edita los ingredientes directamente.</string>
+     <string name="meal_catalog_carbs">Los carbohidratos del catálogo no incluyen la fibra.</string>
++    <string name="meal_photo_gemma_failed">Gemma no pudo analizar esta foto (%1$s). Prueba otra foto o introduce los carbohidratos a mano.</string>
++    <string name="meal_photo_fiber_value">%1$s g fibra</string>
++    <string name="meal_photo_weight_grams">Peso (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-fr/meal_photo.xml b/Common/src/mobile/res/values-fr/meal_photo.xml
+index 334da6c..bd58fd8 100644
+--- a/Common/src/mobile/res/values-fr/meal_photo.xml
++++ b/Common/src/mobile/res/values-fr/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Prendre une photo</string>
+     <string name="meal_photo_nano">Gemini Nano sur cet appareil</string>
+     <string name="meal_photo_download">Télécharger Gemini Nano et analyser</string>
+-    <string name="meal_photo_cloud">ChatGPT utilise votre forfait. À l’envoi, OpenAI reçoit uniquement la photo affichée et une demande d’identification des aliments.</string>
++    <string name="meal_photo_cloud">ChatGPT utilise votre forfait. À l’envoi, OpenAI reçoit uniquement la photo affichée et une demande d’identification des aliments. OpenAI peut exiger un forfait payant supérieur ou une autorisation que certains comptes n’ont pas.</string>
+     <string name="meal_photo_login">Continuer avec ChatGPT</string>
+     <string name="meal_photo_send">Envoyer la photo à ChatGPT</string>
+     <string name="meal_photo_privacy">Confidentialité chez OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Parler</string>
+     <string name="meal_hint_failed">Impossible d’appliquer la précision. Modifiez directement les ingrédients.</string>
+     <string name="meal_catalog_carbs">Les glucides du catalogue excluent les fibres.</string>
++    <string name="meal_photo_gemma_failed">Gemma n’a pas pu analyser cette photo (%1$s). Essayez une autre photo ou saisissez les glucides manuellement.</string>
++    <string name="meal_photo_fiber_value">%1$s g fibres</string>
++    <string name="meal_photo_weight_grams">Poids (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-hu/meal_photo.xml b/Common/src/mobile/res/values-hu/meal_photo.xml
+index ea7e53c..d71e8c6 100644
+--- a/Common/src/mobile/res/values-hu/meal_photo.xml
++++ b/Common/src/mobile/res/values-hu/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Fotó készítése</string>
+     <string name="meal_photo_nano">Gemini Nano ezen az eszközön</string>
+     <string name="meal_photo_download">Gemini Nano letöltése és elemzés</string>
+-    <string name="meal_photo_cloud">A ChatGPT a csomagodat használja. Küldéskor az OpenAI csak a látható fotót és az ételek azonosítására vonatkozó kérést kapja meg.</string>
++    <string name="meal_photo_cloud">A ChatGPT a csomagodat használja. Küldéskor az OpenAI csak a látható fotót és az ételek azonosítására vonatkozó kérést kapja meg. Az OpenAI magasabb fizetős csomagot vagy olyan engedélyt kérhet, amellyel egyes fiókok nem rendelkeznek.</string>
+     <string name="meal_photo_login">Folytatás a ChatGPT-vel</string>
+     <string name="meal_photo_send">Fotó küldése a ChatGPT-nek</string>
+     <string name="meal_photo_privacy">Az OpenAI adatvédelmi szabályzata</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Beszéd</string>
+     <string name="meal_hint_failed">A részletet nem sikerült alkalmazni. Szerkessze közvetlenül az összetevőket.</string>
+     <string name="meal_catalog_carbs">A katalógus szénhidrátadatai nem tartalmazzák a rostokat.</string>
++    <string name="meal_photo_gemma_failed">A Gemma nem tudta elemezni ezt a fotót (%1$s). Próbálj másik fotót, vagy add meg kézzel a szénhidrátot.</string>
++    <string name="meal_photo_fiber_value">%1$s g rost</string>
++    <string name="meal_photo_weight_grams">Tömeg (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-it/meal_photo.xml b/Common/src/mobile/res/values-it/meal_photo.xml
+index 79cb222..b9c7d4c 100644
+--- a/Common/src/mobile/res/values-it/meal_photo.xml
++++ b/Common/src/mobile/res/values-it/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Scatta foto</string>
+     <string name="meal_photo_nano">Gemini Nano su questo dispositivo</string>
+     <string name="meal_photo_download">Scarica Gemini Nano e analizza</string>
+-    <string name="meal_photo_cloud">ChatGPT usa il tuo piano. Quando invii, OpenAI riceve solo la foto mostrata e la richiesta di identificare gli alimenti.</string>
++    <string name="meal_photo_cloud">ChatGPT usa il tuo piano. Quando invii, OpenAI riceve solo la foto mostrata e la richiesta di identificare gli alimenti. OpenAI può richiedere un piano a pagamento superiore o un’autorizzazione che alcuni account non hanno.</string>
+     <string name="meal_photo_login">Continua con ChatGPT</string>
+     <string name="meal_photo_send">Invia foto a ChatGPT</string>
+     <string name="meal_photo_privacy">Privacy di OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Parla</string>
+     <string name="meal_hint_failed">Impossibile applicare il dettaglio. Modifica direttamente gli ingredienti.</string>
+     <string name="meal_catalog_carbs">I carboidrati del catalogo escludono le fibre.</string>
++    <string name="meal_photo_gemma_failed">Gemma non è riuscita ad analizzare questa foto (%1$s). Prova un’altra foto o inserisci i carboidrati a mano.</string>
++    <string name="meal_photo_fiber_value">%1$s g fibre</string>
++    <string name="meal_photo_weight_grams">Peso (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-mn/meal_photo.xml b/Common/src/mobile/res/values-mn/meal_photo.xml
+index 3749e07..1985c24 100644
+--- a/Common/src/mobile/res/values-mn/meal_photo.xml
++++ b/Common/src/mobile/res/values-mn/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Зураг авах</string>
+     <string name="meal_photo_nano">Төхөөрөмж дээрх Gemini Nano</string>
+     <string name="meal_photo_download">Gemini Nano татаж аваад шинжлэх</string>
+-    <string name="meal_photo_cloud">ChatGPT таны багцыг ашиглана. Илгээхэд зөвхөн харагдаж буй зураг болон хоол таних хүсэлтийг OpenAI хүлээн авна.</string>
++    <string name="meal_photo_cloud">ChatGPT таны багцыг ашиглана. Илгээхэд зөвхөн харагдаж буй зураг болон хоол таних хүсэлтийг OpenAI хүлээн авна. OpenAI илүү өндөр төлбөртэй багц эсвэл зарим бүртгэлд байхгүй зөвшөөрөл шаардаж болно.</string>
+     <string name="meal_photo_login">ChatGPT ашиглан үргэлжлүүлэх</string>
+     <string name="meal_photo_send">Зургийг ChatGPT руу илгээх</string>
+     <string name="meal_photo_privacy">OpenAI нууцлалын бодлого</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Ярих</string>
+     <string name="meal_hint_failed">Нэмэлт мэдээллийг ашиглаж чадсангүй. Орцыг шууд засна уу.</string>
+     <string name="meal_catalog_carbs">Сан дахь нүүрс усны хэмжээнд эслэг ороогүй.</string>
++    <string name="meal_photo_gemma_failed">Gemma энэ зургийг шинжлэх боломжгүй боллоо (%1$s). Өөр зураг сонгох эсвэл нүүрс усыг гараар оруулна уу.</string>
++    <string name="meal_photo_fiber_value">%1$s г эслэг</string>
++    <string name="meal_photo_weight_grams">Жин (г)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 г</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-nl/meal_photo.xml b/Common/src/mobile/res/values-nl/meal_photo.xml
+index 694a833..1f591cc 100644
+--- a/Common/src/mobile/res/values-nl/meal_photo.xml
++++ b/Common/src/mobile/res/values-nl/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Foto maken</string>
+     <string name="meal_photo_nano">Gemini Nano op dit apparaat</string>
+     <string name="meal_photo_download">Gemini Nano downloaden en analyseren</string>
+-    <string name="meal_photo_cloud">ChatGPT gebruikt je abonnement. Bij verzenden krijgt OpenAI alleen de getoonde foto en een verzoek om het eten te herkennen.</string>
++    <string name="meal_photo_cloud">ChatGPT gebruikt je abonnement. Bij verzenden krijgt OpenAI alleen de getoonde foto en een verzoek om het eten te herkennen. OpenAI kan een duurder betaald abonnement of een toestemming vereisen die sommige accounts niet hebben.</string>
+     <string name="meal_photo_login">Doorgaan met ChatGPT</string>
+     <string name="meal_photo_send">Foto naar ChatGPT sturen</string>
+     <string name="meal_photo_privacy">Privacybeleid van OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Spreken</string>
+     <string name="meal_hint_failed">Het detail kon niet worden toegepast. Pas de ingrediënten zelf aan.</string>
+     <string name="meal_catalog_carbs">Koolhydraten in de catalogus zijn exclusief vezels.</string>
++    <string name="meal_photo_gemma_failed">Gemma kon deze foto niet analyseren (%1$s). Probeer een andere foto of voer koolhydraten handmatig in.</string>
++    <string name="meal_photo_fiber_value">%1$s g vezels</string>
++    <string name="meal_photo_weight_grams">Gewicht (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-pl/meal_photo.xml b/Common/src/mobile/res/values-pl/meal_photo.xml
+index ab7fe16..bcb6d1d 100644
+--- a/Common/src/mobile/res/values-pl/meal_photo.xml
++++ b/Common/src/mobile/res/values-pl/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Zrób zdjęcie</string>
+     <string name="meal_photo_nano">Gemini Nano na urządzeniu</string>
+     <string name="meal_photo_download">Pobierz Gemini Nano i przeanalizuj</string>
+-    <string name="meal_photo_cloud">ChatGPT korzysta z Twojego planu. Po wysłaniu OpenAI otrzyma tylko widoczne zdjęcie i prośbę o rozpoznanie jedzenia.</string>
++    <string name="meal_photo_cloud">ChatGPT korzysta z Twojego planu. Po wysłaniu OpenAI otrzyma tylko widoczne zdjęcie i prośbę o rozpoznanie jedzenia. OpenAI może wymagać wyższego płatnego planu lub uprawnienia, którego niektóre konta nie mają.</string>
+     <string name="meal_photo_login">Kontynuuj z ChatGPT</string>
+     <string name="meal_photo_send">Wyślij zdjęcie do ChatGPT</string>
+     <string name="meal_photo_privacy">Polityka prywatności OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Mów</string>
+     <string name="meal_hint_failed">Nie udało się zastosować szczegółu. Edytuj składniki ręcznie.</string>
+     <string name="meal_catalog_carbs">Wartości węglowodanów w katalogu nie obejmują błonnika.</string>
++    <string name="meal_photo_gemma_failed">Gemma nie mogła przeanalizować tego zdjęcia (%1$s). Spróbuj innego zdjęcia lub wpisz węglowodany ręcznie.</string>
++    <string name="meal_photo_fiber_value">%1$s g błonnika</string>
++    <string name="meal_photo_weight_grams">Waga (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-pt-rBR/meal_photo.xml b/Common/src/mobile/res/values-pt-rBR/meal_photo.xml
+index d6f50b4..75c44a5 100644
+--- a/Common/src/mobile/res/values-pt-rBR/meal_photo.xml
++++ b/Common/src/mobile/res/values-pt-rBR/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Tirar foto</string>
+     <string name="meal_photo_nano">Gemini Nano neste dispositivo</string>
+     <string name="meal_photo_download">Baixar o Gemini Nano e analisar</string>
+-    <string name="meal_photo_cloud">O ChatGPT usa seu plano. Ao enviar, a OpenAI recebe apenas a foto exibida e um pedido de identificação dos alimentos.</string>
++    <string name="meal_photo_cloud">O ChatGPT usa seu plano. Ao enviar, a OpenAI recebe apenas a foto exibida e um pedido de identificação dos alimentos. A OpenAI pode exigir um plano pago superior ou uma permissão que algumas contas não têm.</string>
+     <string name="meal_photo_login">Continuar com o ChatGPT</string>
+     <string name="meal_photo_send">Enviar foto ao ChatGPT</string>
+     <string name="meal_photo_privacy">Privacidade da OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Falar</string>
+     <string name="meal_hint_failed">Não foi possível aplicar o detalhe. Edite os ingredientes diretamente.</string>
+     <string name="meal_catalog_carbs">Os carboidratos do catálogo não incluem as fibras.</string>
++    <string name="meal_photo_gemma_failed">A Gemma não conseguiu analisar esta foto (%1$s). Tente outra foto ou digite os carboidratos manualmente.</string>
++    <string name="meal_photo_fiber_value">%1$s g fibra</string>
++    <string name="meal_photo_weight_grams">Peso (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-pt/meal_photo.xml b/Common/src/mobile/res/values-pt/meal_photo.xml
+index 29c8e5a..f8074e3 100644
+--- a/Common/src/mobile/res/values-pt/meal_photo.xml
++++ b/Common/src/mobile/res/values-pt/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Tirar foto</string>
+     <string name="meal_photo_nano">Gemini Nano neste dispositivo</string>
+     <string name="meal_photo_download">Transferir o Gemini Nano e analisar</string>
+-    <string name="meal_photo_cloud">O ChatGPT usa o seu plano. Ao enviar, a OpenAI recebe apenas a foto apresentada e um pedido de identificação dos alimentos.</string>
++    <string name="meal_photo_cloud">O ChatGPT usa o seu plano. Ao enviar, a OpenAI recebe apenas a foto apresentada e um pedido de identificação dos alimentos. A OpenAI pode exigir um plano pago superior ou uma permissão que algumas contas não têm.</string>
+     <string name="meal_photo_login">Continuar com o ChatGPT</string>
+     <string name="meal_photo_send">Enviar foto ao ChatGPT</string>
+     <string name="meal_photo_privacy">Privacidade da OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Falar</string>
+     <string name="meal_hint_failed">Não foi possível aplicar o detalhe. Edite os ingredientes diretamente.</string>
+     <string name="meal_catalog_carbs">Os hidratos de carbono do catálogo não incluem a fibra.</string>
++    <string name="meal_photo_gemma_failed">A Gemma não conseguiu analisar esta foto (%1$s). Tente outra foto ou introduza os hidratos manualmente.</string>
++    <string name="meal_photo_fiber_value">%1$s g fibra</string>
++    <string name="meal_photo_weight_grams">Peso (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-ru/meal_photo.xml b/Common/src/mobile/res/values-ru/meal_photo.xml
+index 0046a95..efa984b 100644
+--- a/Common/src/mobile/res/values-ru/meal_photo.xml
++++ b/Common/src/mobile/res/values-ru/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Сделать фото</string>
+     <string name="meal_photo_nano">Gemini Nano на устройстве</string>
+     <string name="meal_photo_download">Скачать Gemini Nano и распознать еду</string>
+-    <string name="meal_photo_cloud">Используется ваш тариф ChatGPT. При отправке OpenAI получит только показанное фото и запрос на распознавание еды.</string>
++    <string name="meal_photo_cloud">Используется ваш тариф ChatGPT. При отправке OpenAI получит только показанное фото и запрос на распознавание еды. OpenAI может потребовать более дорогой платный тариф или разрешение, которого нет у некоторых аккаунтов.</string>
+     <string name="meal_photo_login">Продолжить с ChatGPT</string>
+     <string name="meal_photo_send">Отправить фото в ChatGPT</string>
+     <string name="meal_photo_privacy">Политика конфиденциальности OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Сказать</string>
+     <string name="meal_hint_failed">Не удалось применить уточнение. Измените ингредиенты вручную.</string>
+     <string name="meal_catalog_carbs">В справочнике углеводы указаны без клетчатки.</string>
++    <string name="meal_photo_gemma_failed">Gemma не смогла проанализировать это фото (%1$s). Попробуйте другое фото или введите углеводы вручную.</string>
++    <string name="meal_photo_fiber_value">%1$s г клетчатки</string>
++    <string name="meal_photo_weight_grams">Вес (г)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 г</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-sk/meal_photo.xml b/Common/src/mobile/res/values-sk/meal_photo.xml
+index 171557d..761113a 100644
+--- a/Common/src/mobile/res/values-sk/meal_photo.xml
++++ b/Common/src/mobile/res/values-sk/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Odfotiť</string>
+     <string name="meal_photo_nano">Gemini Nano v zariadení</string>
+     <string name="meal_photo_download">Stiahnuť Gemini Nano a analyzovať</string>
+-    <string name="meal_photo_cloud">ChatGPT využíva váš program. Po odoslaní dostane OpenAI iba zobrazenú fotku a žiadosť o rozpoznanie jedla.</string>
++    <string name="meal_photo_cloud">ChatGPT využíva váš program. Po odoslaní dostane OpenAI iba zobrazenú fotku a žiadosť o rozpoznanie jedla. OpenAI môže vyžadovať vyšší platený program alebo povolenie, ktoré niektoré účty nemajú.</string>
+     <string name="meal_photo_login">Pokračovať s ChatGPT</string>
+     <string name="meal_photo_send">Odoslať fotku do ChatGPT</string>
+     <string name="meal_photo_privacy">Ochrana súkromia OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Hovoriť</string>
+     <string name="meal_hint_failed">Podrobnosť sa nepodarilo použiť. Upravte prísady priamo.</string>
+     <string name="meal_catalog_carbs">Sacharidy v katalógu nezahŕňajú vlákninu.</string>
++    <string name="meal_photo_gemma_failed">Gemma nedokázala analyzovať túto fotku (%1$s). Skúste inú fotku alebo zadajte sacharidy ručne.</string>
++    <string name="meal_photo_fiber_value">%1$s g vlákniny</string>
++    <string name="meal_photo_weight_grams">Hmotnosť (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-so/meal_photo.xml b/Common/src/mobile/res/values-so/meal_photo.xml
+index 4901de2..72f236f 100644
+--- a/Common/src/mobile/res/values-so/meal_photo.xml
++++ b/Common/src/mobile/res/values-so/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Sawir qaad</string>
+     <string name="meal_photo_nano">Gemini Nano ee qalabkan</string>
+     <string name="meal_photo_download">Soo dejiso Gemini Nano oo falanqee</string>
+-    <string name="meal_photo_cloud">ChatGPT waxa uu adeegsadaa qorshahaaga. Markaad dirto, OpenAI waxay helaysaa oo keliya sawirka muuqda iyo codsiga aqoonsiga cuntada.</string>
++    <string name="meal_photo_cloud">ChatGPT waxa uu adeegsadaa qorshahaaga. Markaad dirto, OpenAI waxay helaysaa oo keliya sawirka muuqda iyo codsiga aqoonsiga cuntada. OpenAI waxay u baahan kartaa qorshe lacag bixin oo ka sarreeya ama oggolaansho akoonno qaar aysan lahayn.</string>
+     <string name="meal_photo_login">Ku sii wad ChatGPT</string>
+     <string name="meal_photo_send">Sawirka u dir ChatGPT</string>
+     <string name="meal_photo_privacy">Siyaasadda asturnaanta OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Hadal</string>
+     <string name="meal_hint_failed">Faahfaahinta lama adeegsan karin. Si toos ah u beddel maaddooyinka.</string>
+     <string name="meal_catalog_carbs">Kaarbohaydraytyada ku jira liiska kuma jirto faybarku.</string>
++    <string name="meal_photo_gemma_failed">Gemma ma falanqeyn karin sawirkan (%1$s). Isku day sawir kale ama gacanta ku geli karbohaydraytka.</string>
++    <string name="meal_photo_fiber_value">%1$s g fiber</string>
++    <string name="meal_photo_weight_grams">Miisaan (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-sv/meal_photo.xml b/Common/src/mobile/res/values-sv/meal_photo.xml
+index 6bb4b14..3eafc2f 100644
+--- a/Common/src/mobile/res/values-sv/meal_photo.xml
++++ b/Common/src/mobile/res/values-sv/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Ta foto</string>
+     <string name="meal_photo_nano">Gemini Nano på enheten</string>
+     <string name="meal_photo_download">Hämta Gemini Nano och analysera</string>
+-    <string name="meal_photo_cloud">ChatGPT använder ditt abonnemang. När du skickar får OpenAI endast fotot som visas och en begäran om att identifiera maten.</string>
++    <string name="meal_photo_cloud">ChatGPT använder ditt abonnemang. När du skickar får OpenAI endast fotot som visas och en begäran om att identifiera maten. OpenAI kan kräva ett dyrare betalt abonnemang eller en behörighet som vissa konton saknar.</string>
+     <string name="meal_photo_login">Fortsätt med ChatGPT</string>
+     <string name="meal_photo_send">Skicka foto till ChatGPT</string>
+     <string name="meal_photo_privacy">OpenAI:s integritetspolicy</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Tala</string>
+     <string name="meal_hint_failed">Det gick inte att använda uppgiften. Redigera ingredienserna direkt.</string>
+     <string name="meal_catalog_carbs">Kolhydrater i katalogen anges utan fibrer.</string>
++    <string name="meal_photo_gemma_failed">Gemma kunde inte analysera det här fotot (%1$s). Prova ett annat foto eller ange kolhydrater manuellt.</string>
++    <string name="meal_photo_fiber_value">%1$s g fibrer</string>
++    <string name="meal_photo_weight_grams">Vikt (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-tr/meal_photo.xml b/Common/src/mobile/res/values-tr/meal_photo.xml
+index 32bd5cd..faf2890 100644
+--- a/Common/src/mobile/res/values-tr/meal_photo.xml
++++ b/Common/src/mobile/res/values-tr/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Fotoğraf çek</string>
+     <string name="meal_photo_nano">Bu cihazda Gemini Nano</string>
+     <string name="meal_photo_download">Gemini Nano’yu indir ve analiz et</string>
+-    <string name="meal_photo_cloud">ChatGPT planınız kullanılır. Gönderdiğinizde OpenAI yalnızca gösterilen fotoğrafı ve yiyecek tanıma isteğini alır.</string>
++    <string name="meal_photo_cloud">ChatGPT planınız kullanılır. Gönderdiğinizde OpenAI yalnızca gösterilen fotoğrafı ve yiyecek tanıma isteğini alır. OpenAI, daha yüksek ücretli bir plan veya bazı hesapların sahip olmadığı bir izin isteyebilir.</string>
+     <string name="meal_photo_login">ChatGPT ile devam et</string>
+     <string name="meal_photo_send">Fotoğrafı ChatGPT’ye gönder</string>
+     <string name="meal_photo_privacy">OpenAI gizlilik politikası</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Konuş</string>
+     <string name="meal_hint_failed">Ayrıntı uygulanamadı. Malzemeleri doğrudan düzenleyin.</string>
+     <string name="meal_catalog_carbs">Katalogdaki karbonhidrat değerlerine lif dahil değildir.</string>
++    <string name="meal_photo_gemma_failed">Gemma bu fotoğrafı analiz edemedi (%1$s). Başka bir fotoğraf deneyin veya karbonhidratı elle girin.</string>
++    <string name="meal_photo_fiber_value">%1$s g lif</string>
++    <string name="meal_photo_weight_grams">Ağırlık (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-uk/meal_photo.xml b/Common/src/mobile/res/values-uk/meal_photo.xml
+index 39c9f65..f147e02 100644
+--- a/Common/src/mobile/res/values-uk/meal_photo.xml
++++ b/Common/src/mobile/res/values-uk/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Зробити фото</string>
+     <string name="meal_photo_nano">Gemini Nano на пристрої</string>
+     <string name="meal_photo_download">Завантажити Gemini Nano й проаналізувати</string>
+-    <string name="meal_photo_cloud">ChatGPT використовує ваш тариф. Під час надсилання OpenAI отримає лише показане фото й запит на розпізнавання їжі.</string>
++    <string name="meal_photo_cloud">ChatGPT використовує ваш тариф. Під час надсилання OpenAI отримає лише показане фото й запит на розпізнавання їжі. OpenAI може вимагати дорожчий платний тариф або дозвіл, якого немає в деяких облікових записів.</string>
+     <string name="meal_photo_login">Продовжити з ChatGPT</string>
+     <string name="meal_photo_send">Надіслати фото до ChatGPT</string>
+     <string name="meal_photo_privacy">Політика конфіденційності OpenAI</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Говорити</string>
+     <string name="meal_hint_failed">Не вдалося застосувати уточнення. Змініть інгредієнти вручну.</string>
+     <string name="meal_catalog_carbs">У довіднику вуглеводи вказано без клітковини.</string>
++    <string name="meal_photo_gemma_failed">Gemma не змогла проаналізувати це фото (%1$s). Спробуйте інше фото або введіть вуглеводи вручну.</string>
++    <string name="meal_photo_fiber_value">%1$s г клітковини</string>
++    <string name="meal_photo_weight_grams">Вага (г)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 г</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values-zh/meal_photo.xml b/Common/src/mobile/res/values-zh/meal_photo.xml
+index f947acc..bc2a558 100644
+--- a/Common/src/mobile/res/values-zh/meal_photo.xml
++++ b/Common/src/mobile/res/values-zh/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">拍照</string>
+     <string name="meal_photo_nano">在本机使用 Gemini Nano</string>
+     <string name="meal_photo_download">下载 Gemini Nano 并分析</string>
+-    <string name="meal_photo_cloud">ChatGPT 使用你的套餐额度。点击发送后，只会将所示照片和识别食物的提示词发送给 OpenAI。</string>
++    <string name="meal_photo_cloud">ChatGPT 使用你的套餐额度。点击发送后，只会将所示照片和识别食物的提示词发送给 OpenAI。 OpenAI 可能要求更高级别的付费套餐，或某些账号没有的权限。</string>
+     <string name="meal_photo_login">使用 ChatGPT 继续</string>
+     <string name="meal_photo_send">将照片发送给 ChatGPT</string>
+     <string name="meal_photo_privacy">OpenAI 隐私政策</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">说话</string>
+     <string name="meal_hint_failed">无法应用补充信息。请直接编辑食材。</string>
+     <string name="meal_catalog_carbs">食物库中的碳水化合物不含膳食纤维。</string>
++    <string name="meal_photo_gemma_failed">Gemma 无法分析这张照片（%1$s）。请换一张照片或手动输入碳水化合物。</string>
++    <string name="meal_photo_fiber_value">%1$s g 膳食纤维</string>
++    <string name="meal_photo_weight_grams">重量 (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/mobile/res/values/meal_photo.xml b/Common/src/mobile/res/values/meal_photo.xml
+index 01886f8..20e399d 100644
+--- a/Common/src/mobile/res/values/meal_photo.xml
++++ b/Common/src/mobile/res/values/meal_photo.xml
+@@ -3,7 +3,7 @@
+     <string name="meal_photo_camera">Take a photo</string>
+     <string name="meal_photo_nano">Gemini Nano on this device</string>
+     <string name="meal_photo_download">Download Gemini Nano and analyze</string>
+-    <string name="meal_photo_cloud">ChatGPT uses your plan. Only the displayed photo and a food identification prompt go to OpenAI when you tap Send.</string>
++    <string name="meal_photo_cloud">ChatGPT uses your plan. Only the displayed photo and a food identification prompt go to OpenAI when you tap Send. OpenAI may require a higher paid plan or a permission some accounts do not have.</string>
+     <string name="meal_photo_login">Continue with ChatGPT</string>
+     <string name="meal_photo_send">Send photo to ChatGPT</string>
+     <string name="meal_photo_privacy">OpenAI privacy policy</string>
+@@ -24,4 +24,8 @@
+     <string name="meal_speak">Speak</string>
+     <string name="meal_hint_failed">Couldn’t apply the detail. Edit the ingredients directly.</string>
+     <string name="meal_catalog_carbs">Catalog carbs exclude fibre.</string>
++    <string name="meal_photo_gemma_failed">Gemma could not analyze this photo (%1$s). Try another photo or enter carbs manually.</string>
++    <string name="meal_photo_fiber_value">%1$s g fibre</string>
++    <string name="meal_photo_weight_grams">Weight (g)</string>
++    <string name="meal_photo_per_100_grams">%1$s / 100 g</string>
+ </resources>
+diff --git a/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPhotoDialogTests.kt b/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPhotoDialogTests.kt
+index 0fb6545..15d9cb9 100644
+--- a/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPhotoDialogTests.kt
++++ b/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPhotoDialogTests.kt
+@@ -71,6 +71,7 @@ class MealPhotoDialogTests {
+         compose.mainClock.advanceTimeBy(1500)
+         compose.onNodeWithText("Estimate carbs from a photo").performScrollTo().performClick()
+         compose.onNodeWithText("Take a photo").assertExists()
++        compose.onNodeWithText("ChatGPT uses your plan. Only the displayed photo and a food identification prompt go to OpenAI when you tap Send. OpenAI may require a higher paid plan or a permission some accounts do not have.").performScrollTo().assertIsDisplayed()
+         compose.onNodeWithText("Continue with ChatGPT").performScrollTo().assertIsDisplayed()
+         compose.onNodeWithText("Send photo to ChatGPT").assertDoesNotExist()
+     }
+@@ -220,7 +221,7 @@ class MealPhotoDialogTests {
+         }
+         compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("44")
+         compose.onNodeWithText("Penne · 150 g").performScrollTo().performClick()
+-        compose.onNodeWithText("+25").performScrollTo().performClick()
++        compose.onNodeWithText("+25 g").performScrollTo().performClick()
+         compose.onNodeWithText("Penne · 175 g").assertExists()
+         compose.onNodeWithText("Catalog carbs exclude fibre.").assertExists()
+         compose.onNodeWithText("Confirm").assertIsNotEnabled()
+diff --git a/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPipelineTests.kt b/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPipelineTests.kt
+index e9aa9d6..d18a92e 100644
+--- a/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPipelineTests.kt
++++ b/Common/src/testMobile/java/tk/glucodata/ui/journal/MealPipelineTests.kt
+@@ -83,6 +83,22 @@ class MealPipelineTests {
+         assertTrue(componentPrompt(ok, "more rice").contains(ok.json()))
+     }
+ 
++    @Test fun gemmaFailuresKeepTheirDiagnosticStage() {
++        val ok = MealPlate("plate", listOf(MealIngredient("banana", "raw", 120)))
++        assertEquals(ok, readMealReply(ok.json(), null))
++        assertEquals("initialization:IllegalStateException",
++            assertThrows(MealModelFailure::class.java) {
++                readMealReply(null, "initialization:IllegalStateException")
++            }.code)
++        assertEquals("empty-response",
++            assertThrows(MealModelFailure::class.java) { readMealReply("", null) }.code)
++        assertTrue(assertThrows(MealModelFailure::class.java) {
++            readMealReply("not json", null)
++        }.code.startsWith("invalid-response:"))
++        assertEquals("inference:LinkageError",
++            mealFailureCode("inference", LinkageError("native detail must not be shown")))
++    }
++
+     @Test fun interruptedFirstFrameBlocksOverlappingWorkAndCanBeRetried() {
+         val gate = MealFrameGate()
+         val level = MealPose(0f, 0f, 1f)
+-- 
+2.43.0
+
