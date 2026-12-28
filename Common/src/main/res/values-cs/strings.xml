@@ -2240,9 +2240,9 @@ Stlačením OK se v tomto telefonu vytvorí připojení a zobrazí se QR kód, k
     <string name="unit_carbs_value">%1$s g</string>
     <string name="unit_carbs_short">g</string>
     <string name="dashboard_iob_short">Iob %1$s</string>
-    <string name="dashboard_eIOB_short">eIOB %1$s</string>
+    <string name="dashboard_eiob_short">eIOB %1$s</string>
     <string name="dashboard_iob_full">Aktivní inzulin %1$s</string>
-    <string name="dashboard_eIOB_full">Účinné nyní %1$s</string>
+    <string name="dashboard_eiob_full">Účinné nyní %1$s</string>
     <string name="dashboard_dose_hint_short">≏ %1$s</string>
     <string name="dashboard_dose_hint_short_in">≏ %1$s o ~%2$d min</string>
     <string name="dashboard_dose_hint_carbs">≏ Sacharidy: %1$s g</string>
@@ -2285,9 +2285,9 @@ Stlačením OK se v tomto telefonu vytvorí připojení a zobrazí se QR kód, k
     <string name="journal_cob_value">COB %1$s</string>
     <string name="dashboard_cob_full">Aktivní sacharidy %1$s</string>
     <string name="journal_metric_iob">IOB</string>
-    <string name="journal_metric_eIOB">eIOB %1$s U</string>
-    <string name="journal_eIOB_display_title">Účinný IOB (eIOB)</string>
-    <string name="journal_eIOB_display_desc">Zobrazit inzulin upravený podle aktivity vedle IOB</string>
+    <string name="journal_metric_eiob">eIOB %1$s U</string>
+    <string name="journal_eiob_display_title">Účinný IOB (eIOB)</string>
+    <string name="journal_eiob_display_desc">Zobrazit inzulin upravený podle aktivity vedle IOB</string>
     <string name="journal_dashboard_quickadd_title">Rychle přidání na hlavní obrazovce</string>
     <string name="journal_dashboard_quickadd_desc">Zobrazit tlačítko Deník +</string>
     <string name="journal_quickadd_always_now_title">Použít aktuální čas</string>
@@ -2350,7 +2350,7 @@ Stlačením OK se v tomto telefonu vytvorí připojení a zobrazí se QR kód, k
     <string name="notification_iob_risk_without_cob_title">Zahrnout chýbající COB</string>
     <string name="notification_iob_risk_without_cob_desc">Považovat inzulin za nepokrytý, když nejsou zaznamenané žádné sacharidy</string>
     <string name="journal_iob_expanded">Iob %1$s U zůstává</string>
-    <string name="journal_eIOB_expanded">eIOB %1$s U působí</string>
+    <string name="journal_eiob_expanded">eIOB %1$s U působí</string>
     <string name="journal_iob_source_remote">Hodnoty z nahrávajúceho zařízení (Nightscout)</string>
     <string name="journal_visible_events">Viditelné udalosti</string>
     <string name="journal_empty">V tomto okně zatím žádné udalosti deníku</string>
