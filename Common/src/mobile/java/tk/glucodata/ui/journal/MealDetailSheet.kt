@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -372,7 +373,7 @@ private fun MealResponseChart(
         // Labels sit on the same 0/1/2/3-hour coordinates as the chart
         // guides above them, not centred in equal boxes. The hour unit comes
         // from the localized duration string every shipped locale carries.
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(20.dp)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp)) {
             for (hour in 0..3) {
                 Text(
                     text = if (hour == 0) {
