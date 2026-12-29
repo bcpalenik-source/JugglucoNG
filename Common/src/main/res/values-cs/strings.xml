@@ -872,7 +872,7 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="data_smoothing_graph_only_title">Jen graf</string>
     <string name="data_smoothing_exchange_only_title">Jen odeslané naměřené hodnoty</string>
     <string name="data_smoothing_causal_title">Kalmanův filtr</string>
-    <string name="data_smoothing_causal_desc">Každou novou hodnotu vyhlazuje pomocí předchozích měření.</string>
+    <string name="data_smoothing_causal_desc">Každou novou hodnotu vyhlazuje pomocí předchozích měření</string>
     <string name="data_smoothing_collapse_title">Méně naměřených hodnot</string>
     <string name="data_smoothing_collapse_summary_format">Každých %1$d min</string>
     <string name="preview_window_title">Okno náhledu</string>
