@@ -46,6 +46,7 @@ object WearForecastTransport {
         return intArrayOf(
             DataSmoothing.graphSmoothingMinutes(context),
             DataSmoothing.graphCollapseMinutes(context),
+            DataSmoothing.useCausalFilter(context).hashCode(),
             SettingsRegistry.PREDICTION_ENABLED.readBool(prefs).hashCode(),
             SettingsRegistry.PREDICTION_HORIZON.readIntClamped(prefs),
             SettingsRegistry.PREDICTION_TREND_MOMENTUM.readBool(prefs).hashCode(),

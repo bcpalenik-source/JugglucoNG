@@ -7,6 +7,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ICanHealthHistoryPolicyTests {
+    @Test
+    fun watchNativeHistoryCanKeepItsOriginPastThePhoneMirrorWindow() {
+        val origin = 1_798_000_000L
+        val day16 = origin + 16 * 86_400L
+        assertTrue(ICanHealthHistoryPolicy.nativeSlotFits(origin, day16, 28 * 1440))
+        assertFalse(ICanHealthHistoryPolicy.nativeSlotFits(origin, day16, 15 * 1440))
+        assertTrue(ICanHealthHistoryPolicy.nativeSlotFits(origin, origin + 28 * 86_400L - 60, 28 * 1440))
+        assertFalse(ICanHealthHistoryPolicy.nativeSlotFits(origin, origin + 28 * 86_400L, 28 * 1440))
+        assertFalse(ICanHealthHistoryPolicy.nativeSlotFits(origin, day16, 0))
+    }
+
 
     @Test
     fun liveGap_tracksThreeMissingI3ReadingsWithoutIncludingTheNewLiveEdge() {
@@ -178,6 +189,68 @@ class ICanHealthHistoryPolicyTests {
     }
 
     @Test
+    fun sparseTimelineSurvivesAHandoffWithASessionClockMoreThanOneMinuteAhead() {
+        // Synthetic three-minute sensor, with its session clock 68 seconds ahead of a
+        // known received reading. The persisted sequence/time pair is the hardware
+        // observation available to each current owner, not a new activation time.
+        val origin = 1_800_000_000_000L
+        fun received(sequence: Int) = origin + sequence * 60_000L
+        fun session(sequence: Int) = received(sequence) + 68_000L
+        var edgeSeq = 300
+        var edgeTime = received(edgeSeq)
+        // Phone -> watch -> phone: each owner gets a later reading plus a replay of
+        // the prior owner's sequence. The two paths must resolve the same time.
+        for (nextSeq in listOf(303, 306, 309)) {
+            val nextTime = ICanHealthHistoryPolicy.preferCoveredTimeline(
+                session(nextSeq), nextSeq, edgeSeq, edgeTime, 3,
+            )
+            assertEquals(received(nextSeq), nextTime)
+            assertEquals(edgeTime, ICanHealthHistoryPolicy.preferCoveredTimeline(
+                session(edgeSeq), edgeSeq, nextSeq, nextTime, 3,
+            ))
+            edgeSeq = nextSeq
+            edgeTime = nextTime
+        }
+        assertEquals(180_000L, edgeTime - received(edgeSeq - 3))
+        // At half of a real 3-minute period the sequence becomes ambiguous.
+        for (shift in listOf(-90_000L, 90_000L, 91_000L, 3_600_000L)) {
+            val candidate = received(312) + shift
+            assertEquals(candidate, ICanHealthHistoryPolicy.preferCoveredTimeline(
+                candidate, 312, edgeSeq, edgeTime, 3,
+            ))
+        }
+        // A 68-second displacement is more than one whole sample on a 1-minute device.
+        assertEquals(session(310), ICanHealthHistoryPolicy.preferCoveredTimeline(
+            session(310), 310, edgeSeq, edgeTime, 1,
+        ))
+    }
+
+    @Test
+    fun sparseCoverageRecognizesPeerPhaseWithoutHidingARealMissingSlot() {
+        val anchor = 1_800_000_000_000L
+        fun time(sequence: Int) = anchor + (sequence - 300) * 60_000L
+        val stored = longArrayOf(time(300), time(303) + 68_000L, time(312))
+        val alternate = ICanHealthHistoryPolicy.sparseAlternatePhaseOffsetMs(3, anchor + 68_000L, anchor)
+        assertEquals(68_000L, alternate)
+        assertEquals(0L, ICanHealthHistoryPolicy.sparseAlternatePhaseOffsetMs(3, anchor + 90_000L, anchor))
+        assertEquals(0L, ICanHealthHistoryPolicy.sparseAlternatePhaseOffsetMs(1, anchor + 68_000L, anchor))
+        assertEquals(listOf(300, 312), ICanHealthHistoryPolicy.storedSequencesOnCadence(stored, 300, anchor, 3, 312))
+        val sequences = ICanHealthHistoryPolicy.storedSequencesOnCadence(stored, 300, anchor, 3, 312, alternate)
+        assertEquals(listOf(300, 303, 312), sequences)
+        val missing = ICanHealthHistoryPolicy.missingStoredReadings(
+            sequences, stored, longArrayOf(time(306) + 68_000L), 300, anchor, 3, alternate,
+        )
+        assertEquals(mapOf(309 to time(309)), missing)
+        // Exactly midway is ambiguous, not evidence for either neighboring slot.
+        assertEquals(emptyList<Int>(), ICanHealthHistoryPolicy.storedSequencesOnCadence(
+            longArrayOf(time(303) + 90_000L), 300, anchor, 3, 312, alternate,
+        ))
+        assertEquals(emptyList<Int>(), ICanHealthHistoryPolicy.storedSequencesOnCadence(
+            longArrayOf(time(303) + 68_000L), 303, time(303), 1, 303,
+        ))
+    }
+
+    @Test
     fun oldPhaseDoesNotLookLikeMissingThreeMinuteSamples() {
         val anchor = 1_800_000_000_000L
         fun time(sequence: Int) = anchor - (330 - sequence) * 60_000L
@@ -220,5 +293,36 @@ class ICanHealthHistoryPolicyTests {
         assertEquals(mapOf(306 to time(306)), ICanHealthHistoryPolicy.missingStoredReadings(
             sequences, stored, deleted, 300, anchor, 3,
         ))
+    }
+
+    private fun recovered(sequence: Int, timestampMs: Long, glucose: Float = 58f) =
+        ICanHealthHistoryReading(sequence, timestampMs, glucose)
+
+    @Test
+    fun theNewestRecoveredReadingReplacesAnOlderLiveOne() {
+        val now = 1_800_000_000_000L
+        val picked = ICanHealthHistoryPolicy.newerCurrentReading(
+            listOf(recovered(69, now - 60_000L), recovered(66, now - 240_000L)), now - 300_000L, now, 330_000L)
+        org.junit.Assert.assertEquals(69, picked?.sequenceNumber)
+    }
+
+    @Test
+    fun recoveredReadingsNeverReplaceANewerOrEqualLiveOne() {
+        val now = 1_800_000_000_000L
+        val batch = listOf(recovered(66, now - 120_000L))
+        org.junit.Assert.assertNull(ICanHealthHistoryPolicy.newerCurrentReading(batch, now - 60_000L, now, 330_000L))
+        org.junit.Assert.assertNull(ICanHealthHistoryPolicy.newerCurrentReading(batch, now - 120_000L, now, 330_000L))
+    }
+
+    @Test
+    fun staleFutureAndInvalidRecoveredReadingsAreNotCurrent() {
+        val now = 1_800_000_000_000L
+        fun pick(reading: ICanHealthHistoryReading) =
+            ICanHealthHistoryPolicy.newerCurrentReading(listOf(reading), 0L, now, 330_000L)
+        org.junit.Assert.assertNotNull(pick(recovered(3, now - 330_000L)))
+        org.junit.Assert.assertNull(pick(recovered(3, now - 330_001L)))
+        org.junit.Assert.assertNull(pick(recovered(3, now + 1L)))
+        org.junit.Assert.assertNull(pick(recovered(3, now, Float.NaN)))
+        org.junit.Assert.assertNull(pick(recovered(3, now, 0f)))
     }
 }

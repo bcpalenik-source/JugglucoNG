@@ -1335,7 +1335,11 @@ class OttaiBleManager(
     @Volatile private var consecutiveContinuityRejects = 0
     @Volatile private var lastDataNo = -1
     @Volatile private var consecutiveCeilingFullDrops = 0
+    @Volatile private var lastCeilingDroppedDataNo = -1
     @Volatile private var ceilingDistrusted = false
+    private val liveSessionKeyMonitor = OttaiLiveSessionKeyMonitor(maxForwardJitter = MAX_REASONABLE_DATA_NO_AHEAD)
+    @Volatile private var consecutiveStaleKeyRecoveries = 0
+    @Volatile private var staleKeyReconnectNotBeforeElapsedMs = 0L
     // Set when the bounded wait for a fresh advertisement gave up. connectDevice()'s
     // pending-setup-activation branch would otherwise re-arm the very scan we just abandoned —
     // the direct connect would never run and the NFC prompt would be torn down each cycle.
@@ -1344,6 +1348,8 @@ class OttaiBleManager(
     // The address that passed verifyDeviceSign for this sensor in this session, if any.
     @Volatile private var verifiedTransportAddress: String? = null
     @Volatile private var streamStartTimeMs = 0L
+    // Time from activation to record zero, in milliseconds.
+    @Volatile private var streamElapsedOffsetMs = 0L
     // Whether streamStartTimeMs came from a wall-clock-corroborated anchor. Without this the slot
     // is owned by whichever anchor happens to land first — often the initial-history seed a few
     // seconds after connect, whose hint is derived from the cgm-info provisional — and since
@@ -1698,6 +1704,9 @@ class OttaiBleManager(
         svcCgm = null
         svcAuth = null
         sessionKeyHex = ""
+        liveSessionKeyMonitor.resetForNewSession()
+        consecutiveCeilingFullDrops = 0
+        lastCeilingDroppedDataNo = -1
         // Session-scoped like the key: a live frame from the link being torn down must not answer
         // the post-history one-shot's freshness question about the next one, and readrssi's 9999
         // sentinel is what the sensor screens read as "no live link".
@@ -1722,7 +1731,7 @@ class OttaiBleManager(
         UiRefreshBus.requestStatusRefresh()
     }
 
-    private fun recoverGattAndReconnect(reason: String) {
+    private fun recoverGattAndReconnect(reason: String, reconnectDelayMs: Long = 250L) {
         val explicitActivationRequest =
             activateRequestedFor?.let { matchesManagedSensorId(it) } == true
         val scanForPendingActivation = OttaiConstants.shouldRescanPendingSetupActivation(
@@ -1753,16 +1762,30 @@ class OttaiBleManager(
                 return
             }
         }
-        scheduleReconnect(reason, 250L)
+        scheduleReconnect(reason, reconnectDelayMs)
     }
 
     // ---- lifecycle ----
 
     override fun getService(): UUID = OttaiConstants.SERVICE_CGM
 
+    private fun remainingStaleKeyBackoffMs(): Long {
+        val remaining = OttaiLiveSessionKeyMonitor.remainingBackoffMs(
+            staleKeyReconnectNotBeforeElapsedMs,
+            SystemClock.elapsedRealtime(),
+        )
+        if (remaining <= 0L) staleKeyReconnectNotBeforeElapsedMs = 0L
+        return remaining
+    }
+
     @Synchronized
     override fun connectDevice(delayMillis: Long): Boolean {
         if (stop) return false
+        val remainingBackoffMs = remainingStaleKeyBackoffMs()
+        if (remainingBackoffMs > 0L) {
+            scheduleReconnect("stale session-key backoff", remainingBackoffMs)
+            return true
+        }
         val explicitActivationRequest =
             activateRequestedFor?.let { matchesManagedSensorId(it) } == true
         if (!activationCandidateDiscoveryPending &&
@@ -1822,6 +1845,11 @@ class OttaiBleManager(
     @Synchronized
     override fun reconnect(now: Long): Boolean {
         if (stop) return true
+        val remainingBackoffMs = remainingStaleKeyBackoffMs()
+        if (phase == Phase.IDLE && remainingBackoffMs > 0L) {
+            scheduleReconnect("stale session-key backoff", remainingBackoffMs)
+            return true
+        }
         if (phase != Phase.IDLE && !isConnectionStale(now)) return true
         if (phase != Phase.IDLE || mBluetoothGatt != null || mActiveBluetoothDevice != null) {
             val ageSec = ((now - lastConnectionActivityMs()).coerceAtLeast(0L)) / 1000L
@@ -1838,6 +1866,7 @@ class OttaiBleManager(
         setPause(true)
         // As softReconnect: an activation the user cut off must not block the next Connect's.
         needsActivationAttempted = false
+        staleKeyReconnectNotBeforeElapsedMs = 0L
         clearGattTransport("user disconnect", markSignalLoss = false)
         constatstatusstr = appString(R.string.status_disconnected, "Disconnected")
         UiRefreshBus.requestStatusRefresh()
@@ -1846,6 +1875,8 @@ class OttaiBleManager(
     override fun softReconnect() {
         setPause(false)
         needsActivationAttempted = false
+        staleKeyReconnectNotBeforeElapsedMs = 0L
+        consecutiveStaleKeyRecoveries = 0
         // Rapid repeated taps during an outage each destroyed the pending autoconnect that
         // was waiting for the sensor's advertisement, restarting the recovery from zero
         // (5 taps in 58s extended the worst logged outage). First tap acts immediately;
@@ -2247,6 +2278,9 @@ class OttaiBleManager(
                 clearPendingHistoryRange()
                 svcDeviceInfo = null; svcCgm = null; svcAuth = null
                 sessionKeyHex = ""
+                liveSessionKeyMonitor.resetForNewSession()
+                consecutiveCeilingFullDrops = 0
+                lastCeilingDroppedDataNo = -1
                 // Same session scope as the key above: the next link asks its own freshness
                 // question, and the sensor screens must not keep rendering the dead link's RSSI
                 // for the whole outage.
@@ -3323,10 +3357,8 @@ class OttaiBleManager(
 
     private fun effectiveActiveTimeMs(): Long =
         materials.activeTimeMs.takeIf { it > 0L }
-            // A start derived from the live stream's own dataNo counter (streamStartTimeMs) is
-            // the true activation instant for a sensor we didn't just activate — it must win over
-            // the cgm-info provisional, whose 0x0477 window only ever yields a "just now" epoch.
-            ?: streamStartTimeMs.takeIf { it > 0L }
+            // Subtract the delay before record zero to get the activation time.
+            ?: (streamStartTimeMs - streamElapsedOffsetMs).takeIf { it > 0L }
             ?: provisionalActiveTimeMs.takeIf { it > 0L }
             ?: 0L
 
@@ -3375,20 +3407,8 @@ class OttaiBleManager(
         UiRefreshBus.requestStatusRefresh()
     }
 
-    /**
-     * Promote a live-anchor start to the authoritative, persisted activeTime. Runs once, only when
-     * no cloud activeTime is known: a sensor activated on-device otherwise leaves activeTimeMs=0 in
-     * its materials/exported JSON, so the wizard offers "start warmup" on the next add/import even
-     * though it's activated. The live dataNo counter gives the true activation, so persist it (and
-     * drop the now-redundant provisional).
-     */
-    /**
-     * Gate before [commitConfirmedActiveTime]. The commit is one-way — nothing repairs
-     * materials.activeTimeMs once written — and it is the sole input the dataNo ceiling trusts,
-     * so a single corrupt frame must not be able to set it. Require two reliable anchors that
-     * agree: they are computed as (wall clock - dataNo * interval) from independent reads, so a
-     * genuine pair lands within a record or two while a corrupt dataNo lands far away.
-     */
+    // We save the activation time only once. Two different live records
+    // must give similar start times before we can trust the result.
     private fun offerConfirmedActiveTime(startMs: Long, dataNo: Int) {
         if (startMs <= 0L || materials.activeTimeMs > 0L) return
         val now = System.currentTimeMillis()
@@ -3407,7 +3427,8 @@ class OttaiBleManager(
         if (dataNo == pendingConfirmedDataNo) return // a replay is not independent corroboration
         if (kotlin.math.abs(pending - startMs) <= CONFIRMED_START_AGREEMENT_MS) {
             if (dataNo < pendingConfirmedDataNo) return
-            commitConfirmedActiveTime(startMs)
+            // For 9-byte records, keep the earlier time in case one read was late.
+            commitConfirmedActiveTime(if (streamElapsedOffsetMs > 0L) minOf(pending, startMs) else startMs)
             return
         }
         Log.w(TAG, "activation start candidates disagree: ${pending / 1000L} vs ${startMs / 1000L}; " +
@@ -3578,7 +3599,8 @@ class OttaiBleManager(
         }
         val widthBeforeFrame = learnedRecordSize
         learnRecordSize(payload)
-        val records = OttaiParser.frameRecords(payload, materials.deviceVersion, heldRecordSize())
+        val width = OttaiParser.chooseRecordSize(payload, materials.deviceVersion, heldRecordSize())
+        val records = OttaiParser.frameRecordsAtWidth(payload, width)
         if (records.isEmpty()) {
             Log.w(TAG, "$kind $source no records payloadLen=${payload.size} hex=${OttaiCrypto.bytesToHex(payload).take(160)}")
             if (live) {
@@ -3588,12 +3610,44 @@ class OttaiBleManager(
             }
             return
         }
-        logi(TAG) { "$kind $source decrypted payloadLen=${payload.size} records=${records.size} front=${OttaiParser.frontDataNo(payload)}" }
-        val readings = if (live) {
-            listOf(OttaiParser.toReading(records.last(), materials.method, materials.coefficients, activeMs))
-        } else {
-            records.map { OttaiParser.toReading(it, materials.method, materials.coefficients, activeMs) }
+        val frontDataNo = OttaiParser.frontDataNo(payload)
+        logi(TAG) { "$kind $source decrypted payloadLen=${payload.size} records=${records.size} front=$frontDataNo" }
+        if (live) {
+            val latestDataNo = OttaiParser.parseRecord(records.last()).dataNo
+            val knownDataNo = if (lastAcceptedDataNo >= 0) lastAcceptedDataNo else lastDataNo
+            val knownAtMs = if (lastAcceptedDataNo >= 0) lastAcceptedSampleMs else lastGlucoseAtMs
+            when (liveSessionKeyMonitor.observe(
+                latestDataNo = latestDataNo,
+                nowMs = receivedAtMs,
+                knownAcceptedDataNo = knownDataNo,
+                knownAcceptedAtMs = knownAtMs,
+            )) {
+                OttaiLiveSessionKeyMonitor.Verdict.COHERENT -> Unit
+                OttaiLiveSessionKeyMonitor.Verdict.INCOHERENT -> {
+                    restoreRecordSizeIfChanged(widthBeforeFrame)
+                    Log.w(TAG, "$kind $source incoherent dataNo=$latestDataNo (lastAccepted=$lastAcceptedDataNo); holding frame")
+                    return
+                }
+                OttaiLiveSessionKeyMonitor.Verdict.STALE_SESSION_KEY -> {
+                    restoreRecordSizeIfChanged(widthBeforeFrame)
+                    consecutiveStaleKeyRecoveries += 1
+                    val delayMs = OttaiLiveSessionKeyMonitor.staleKeyReconnectDelayMs(consecutiveStaleKeyRecoveries)
+                    staleKeyReconnectNotBeforeElapsedMs = SystemClock.elapsedRealtime() + delayMs
+                    Log.w(
+                        TAG,
+                        "$kind $source suspected stale session key (attempt=$consecutiveStaleKeyRecoveries, " +
+                            "dataNo=$latestDataNo, lastAccepted=$lastAcceptedDataNo — another app may be connected); " +
+                            "re-authenticating in ${delayMs / 1000L}s",
+                    )
+                    recoverGattAndReconnect("suspected stale session key", delayMs)
+                    return
+                }
+            }
         }
+        fun decode(rec: ByteArray) = OttaiParser.toReading(
+            OttaiParser.parseFrameRecord(rec, payload, width), materials.method, materials.coefficients, activeMs,
+        )
+        val readings = if (live) listOf(decode(records.last())) else records.map(::decode)
         // A history frame decoded at the wrong record width is almost entirely rejects, and the
         // few records that slip through are coincidental grid matches that look like glucose.
         // Judge the frame whole before any of it can be stored or mirrored.
@@ -3602,13 +3656,9 @@ class OttaiBleManager(
             // The sensor can return the same undecodable frame on every retry (2026-10-28:
             // [5335,5352) x5, 168 bytes for 17 records). Keep the whole payload so the real
             // record layout can be recovered offline; the frame itself is not stored.
-            Log.w(TAG, "$kind $source misframed payloadLen=${payload.size} front=${OttaiParser.frontDataNo(payload)} hex=${OttaiCrypto.bytesToHex(payload).take(MISFRAMED_PAYLOAD_LOG_HEX_CHARS)}")
+            Log.w(TAG, "$kind $source misframed payloadLen=${payload.size} front=$frontDataNo hex=${OttaiCrypto.bytesToHex(payload).take(MISFRAMED_PAYLOAD_LOG_HEX_CHARS)}")
             // A discarded frame must not train the next live frame, including across restart.
-            if (learnedRecordSize != widthBeforeFrame) {
-                learnedRecordSize = widthBeforeFrame
-                SerialNumber?.let { id -> Applic.app?.let { OttaiRegistry.saveRecordSize(it, id, widthBeforeFrame) } }
-                Log.w(TAG, "record size restored=$widthBeforeFrame after a discarded frame")
-            }
+            restoreRecordSizeIfChanged(widthBeforeFrame)
             abandonHistoryWindow(requestedWindow)
             return
         }
@@ -3639,7 +3689,7 @@ class OttaiBleManager(
         } else if (live && source == "notify" && notifyHoldsPollDown(plausible)) {
             lastLiveNotifyAtMs = receivedAtMs
         }
-        noteCeilingOutcome(offered = readings.size, kept = plausible.size, ceiling = ceiling)
+        noteCeilingOutcome(offered = readings.size, kept = plausible.size, ceiling = ceiling, frontDataNo = frontDataNo, live = live)
         // A live frame that survived the ceiling means the app holds the sensor's current
         // position, whether or not the sample inside it turns out to be one Room already has —
         // which is exactly what the post-history one-shot needs to know, so it is stamped here
@@ -3683,6 +3733,8 @@ class OttaiBleManager(
             return
         }
         if (emittedReadings.isNotEmpty()) {
+            consecutiveStaleKeyRecoveries = 0
+            staleKeyReconnectNotBeforeElapsedMs = 0L
             storeDecodedReadings(emittedReadings, live = true)
             emittedReadings.lastOrNull { it.publishCurrent }?.let(::publishCurrentReading)
             resumeDeferredHoleRetry()
@@ -3714,8 +3766,9 @@ class OttaiBleManager(
             Log.w(TAG, "ended live $source decrypt failed len=${cipher.size}")
             return
         }
-        val latest = OttaiParser.frameRecords(payload, materials.deviceVersion, heldRecordSize())
-            .map(OttaiParser::parseRecord)
+        val width = OttaiParser.chooseRecordSize(payload, materials.deviceVersion, heldRecordSize())
+        val latest = OttaiParser.frameRecordsAtWidth(payload, width)
+            .map { OttaiParser.parseFrameRecord(it, payload, width) }
             .maxByOrNull { it.dataNo }
         if (latest == null) {
             Log.w(TAG, "ended live $source has no records")
@@ -3729,9 +3782,10 @@ class OttaiBleManager(
         // backfill is then dated once a confirmed start is available, or not at all.
         val confirmedMs = materials.activeTimeMs
         if (streamStartTimeMs <= 0L && confirmedMs > 0L) {
+            streamElapsedOffsetMs = latest.gridOffsetMs
             seedStreamTimeAnchor(
                 latest.dataNo,
-                confirmedMs + latest.runtimeSec.toLong() * 1_000L,
+                confirmedMs + latest.elapsedSec.toLong() * 1_000L,
                 "ended-live",
             )
         } else if (streamStartTimeMs <= 0L) {
@@ -3771,6 +3825,14 @@ class OttaiBleManager(
         var clockStep: ClockStepMove? = null
         var stepHeld = false
         var sampleMs = resolveSampleTimeMs(r, live, receivedAtMs, { clockStep = it }) { stepHeld = true }
+        // A repeat keeps its saved time, including the seconds of the first notification.
+        // Older history must also stay before the records we already saved.
+        if (sampleMs > 0L && !advancesDataNo && (r.record.sensorElapsedSec != null || streamElapsedOffsetMs > 0L) &&
+            clockStep == null && !stepHeld
+        ) {
+            val savedMs = previousSampleMs(r.record.dataNo, history = !live)
+            if (savedMs != null && (!live || savedMs <= receivedAtMs)) sampleMs = savedMs
+        }
         if (sampleMs <= 0L) {
             Log.w(TAG, "no active-time anchor — skipping emit dataNo=${r.record.dataNo}")
             return null
@@ -3790,7 +3852,8 @@ class OttaiBleManager(
         // A notify that confirmed a clock step, or came during the probation that follows, may
         // have stalled: against a moved anchor that may itself be late it shows no phase, and a
         // re-seed would drop the reach the move left the arrival correction (moveAnchorByClockStep).
-        if (liveNotify && clockStep == null && !historyAwaitsArrivalCheck() && advancesDataNo && !streamNotifyPhaseKnown &&
+        if (liveNotify && streamElapsedOffsetMs == 0L && clockStep == null && !historyAwaitsArrivalCheck() &&
+            advancesDataNo && !streamNotifyPhaseKnown &&
             notifyStartMs / RECORD_INTERVAL_MS == streamStartTimeMs / RECORD_INTERVAL_MS
         ) {
             // Only change seconds within the established start minute. A larger correction
@@ -3927,20 +3990,35 @@ class OttaiBleManager(
         )
     }
 
+    private fun restoreRecordSizeIfChanged(widthBeforeFrame: Int) {
+        if (learnedRecordSize != widthBeforeFrame) {
+            learnedRecordSize = widthBeforeFrame
+            SerialNumber?.let { id -> Applic.app?.let { OttaiRegistry.saveRecordSize(it, id, widthBeforeFrame) } }
+            Log.w(TAG, "record size restored=$widthBeforeFrame after a discarded frame")
+        }
+    }
+
     /**
      * Feed the outcome of one payload back to the ceiling. A payload whose records were ALL
-     * rejected is the signature of a wrong bound rather than a corrupt sensor — corruption comes
-     * in occasional frames, not in every frame in a row — so after
-     * [MAX_CONSECUTIVE_CEILING_FULL_DROPS] such payloads the filter is switched off for the
-     * session and the driver recovers on the next record.
+     * rejected is the signature of a wrong bound rather than a corrupt sensor — ONLY when
+     * consecutive dropped payloads agree on a coherent counter region (not random wrong-key
+     * AES-ECB garbage jumping across 0..65535) — so after [MAX_CONSECUTIVE_CEILING_FULL_DROPS]
+     * coherent full drops the filter is switched off for the session and the driver recovers
+     * on the next record.
      */
-    private fun noteCeilingOutcome(offered: Int, kept: Int, ceiling: Int) {
+    private fun noteCeilingOutcome(offered: Int, kept: Int, ceiling: Int, frontDataNo: Int, live: Boolean) {
         if (offered <= 0 || ceiling == Int.MAX_VALUE) return
         if (kept > 0) {
             consecutiveCeilingFullDrops = 0
+            lastCeilingDroppedDataNo = -1
             return
         }
-        consecutiveCeilingFullDrops++
+        if (OttaiLiveSessionKeyMonitor.isCoherentCeilingDrop(lastCeilingDroppedDataNo, frontDataNo, live, MAX_REASONABLE_DATA_NO_AHEAD)) {
+            consecutiveCeilingFullDrops++
+        } else {
+            consecutiveCeilingFullDrops = 1
+        }
+        lastCeilingDroppedDataNo = frontDataNo
         if (!ceilingDistrusted && shouldDistrustCeiling(consecutiveCeilingFullDrops)) {
             ceilingDistrusted = true
             Log.e(TAG, "dataNo ceiling=$ceiling rejected $consecutiveCeilingFullDrops payloads in a " +
@@ -4355,6 +4433,23 @@ class OttaiBleManager(
         Log.i(TAG, "current publish sec=${display.timeMillis / 1000L} display=%.2f stockMgdl=%.1f".format(display.primaryValue, reading.mgdl))
     }
 
+    private fun previousSampleMs(dataNo: Int, history: Boolean = false): Long? {
+        if (datingJournal.activationPending()) return null
+        if (dataNo == lastAcceptedDataNo && lastAcceptedSampleMs > 0L) return lastAcceptedSampleMs
+        return datingJournal.sampleTimeMs(dataNo, if (history) materials.activeTimeMs else 0L)
+    }
+
+    // Records are one minute apart. If the sensor time differs by 30 seconds
+    // or more, use the time we expect for this record number.
+    private fun streamSampleMs(record: OttaiRecord): Long {
+        val offset = streamElapsedOffsetMs
+        return if (offset > 0L && record.sensorElapsedSec != null && abs(record.gridOffsetMs - offset) < RECORD_INTERVAL_MS / 2) {
+            streamStartTimeMs - offset + record.sensorElapsedSec * 1000L
+        } else {
+            streamStartTimeMs + record.dataNo.toLong() * RECORD_INTERVAL_MS
+        }
+    }
+
     private fun resolveSampleTimeMs(
         r: OttaiReading,
         live: Boolean,
@@ -4369,7 +4464,7 @@ class OttaiBleManager(
         // After a phone clock step the reliable anchor dates every live record outside the
         // freshness window for good; move it by the step once two counters agree.
         if (live && streamStartTimeMs > 0L && streamStartReliable) {
-            val anchoredMs = streamStartTimeMs + r.record.dataNo.toLong() * RECORD_INTERVAL_MS
+            val anchoredMs = streamSampleMs(r.record)
             val clockOffsetMs = receivedAtMs - SystemClock.elapsedRealtime()
             val step = clockStepReanchor.offer(r.record.dataNo, lastDataNo, receivedAtMs, streamStartTimeMs, clockOffsetMs)
             if (step != null && step.confirmed) {
@@ -4389,26 +4484,56 @@ class OttaiBleManager(
         }
         // History waits, on the ledger, while a clock step's anchor is on probation.
         if (!live && historyAwaitsArrivalCheck()) return 0L
-        // History estimates cannot own live dating, even when cloud materials contain a start.
-        // Once a live anchor exists, keep it stable across re-reads. Independent counters can
-        // still corroborate activation without reseeding/rejuvenating the same polled sample.
+        // History can arrive first. Use the confirmed activation time plus
+        // the seconds in the packet, even if we already estimated record zero.
+        if (!live && !streamStartReliable && streamElapsedOffsetMs == 0L &&
+            materials.activeTimeMs > 0L && r.record.sensorElapsedSec != null
+        ) {
+            val monitorMs = materials.activeTimeMs + r.record.elapsedSec * 1000L
+            streamElapsedOffsetMs = r.record.gridOffsetMs
+            return seedStreamTimeAnchor(r.record.dataNo, monitorMs, "monitor")
+        }
+        // Let the first live reading replace a history estimate.
+        // Reading the same packet again must not make it look newer.
         if (streamStartTimeMs > 0L && (!live || streamStartReliable)) {
-            if (live && materials.activeTimeMs <= 0L) {
-                offerConfirmedActiveTime(arrivalBoundStartMs(r.record.dataNo, receivedAtMs), r.record.dataNo)
+            if (live && materials.activeTimeMs <= 0L && r.record.gridOffsetMs == streamElapsedOffsetMs) {
+                val arrivedStart = arrivalBoundStartMs(r.record.dataNo, receivedAtMs) - streamElapsedOffsetMs
+                offerConfirmedActiveTime(arrivedStart, r.record.dataNo)
             }
-            val anchoredMs = streamStartTimeMs + r.record.dataNo.toLong() * RECORD_INTERVAL_MS
+            val anchoredMs = streamSampleMs(r.record)
             if (live && receivedAtMs > 0L && anchoredMs > receivedAtMs) {
                 // Dating only: this frame may still be rejected, so the anchor itself is left to
                 // correctStreamStartFromArrival once it is accepted.
                 Log.w(TAG, "live dataNo=${r.record.dataNo} anchored ${(anchoredMs - receivedAtMs) / 1000L}s " +
                     "after arrival; dated at arrival")
-                return anchoredLiveSampleMs(streamStartTimeMs, r.record.dataNo, receivedAtMs)
+                return receivedAtMs
             }
             return anchoredMs
         }
 
         if (live && receivedAtMs > 0L && r.record.dataNo >= 0) {
-            val monitorMs = r.monitorTimeMs
+            streamElapsedOffsetMs = r.record.gridOffsetMs
+            // Use a known activation time. If it is missing, estimate it
+            // from the first live reading. The cgm-info time can change.
+            val monitorMs = when {
+                streamElapsedOffsetMs == 0L || materials.activeTimeMs > 0L -> r.monitorTimeMs
+                activationCommandSentAtMs > 0L -> activationCommandSentAtMs + r.record.elapsedSec * 1000L
+                else -> 0L
+            }
+            // Older versions may have saved the time of record zero as the start.
+            // If we already used the sensor clock, an early packet must not undo the delay.
+            if (materials.activeTimeMs > 0L && streamElapsedOffsetMs > 0L && monitorMs > receivedAtMs &&
+                isUsableLiveMonitorTime(monitorMs - streamElapsedOffsetMs, receivedAtMs)
+            ) {
+                val previousNo = lastDataNo
+                val previousMs = previousSampleMs(previousNo)
+                val previousLegacyMs = materials.activeTimeMs + previousNo * RECORD_INTERVAL_MS
+                if (previousMs == null || previousMs - previousLegacyMs < RECORD_INTERVAL_MS / 2) {
+                    val legacyMs = monitorMs - streamElapsedOffsetMs
+                    streamElapsedOffsetMs = 0L
+                    return seedStreamTimeAnchor(r.record.dataNo, legacyMs, "legacy-grid", true, receivedAtMs)
+                }
+            }
             if (isUsableLiveMonitorTime(monitorMs, receivedAtMs)) {
                 return seedStreamTimeAnchor(r.record.dataNo, monitorMs, "monitor-live", reliable = true, receivedAtMs)
             }
@@ -4432,7 +4557,7 @@ class OttaiBleManager(
         }
         val activeMs = effectiveActiveTimeMs()
         if (activeMs > 0L) {
-            return seedStreamTimeAnchor(r.record.dataNo, activeMs + r.record.runtimeSec * 1000L, "active")
+            return seedStreamTimeAnchor(r.record.dataNo, activeMs + r.record.elapsedSec * 1000L, "active")
         }
         return r.monitorTimeMs
     }
@@ -4517,12 +4642,8 @@ class OttaiBleManager(
         Log.w(TAG, "stream anchor ${anchorMs / 1000L} -> ${correctedMs / 1000L} from live arrival dataNo=$dataNo")
     }
 
-    // reliable = the sampleHint is an independent wall-clock/monitor timestamp (live poll or a
-    // record's own monitor time), so start = hint - dataNo*interval is the true activation. Such
-    // a start is committed as the effective active time (persisted) so the dashboard and native
-    // record stop showing the bogus cgm-info "just now" provisional. Sources whose hint is itself
-    // derived from effectiveActiveTimeMs (active/initial-history/ended-live) must NOT set reliable.
-    // receivedAtMs is the arrival of the live frame the hint came from, 0 for any other source.
+    // The stream starts at record zero. Only a live reading can confirm its time.
+    // For history, leave reliable false and receivedAtMs at zero.
     private fun seedStreamTimeAnchor(
         dataNo: Int,
         sampleHintMs: Long,
@@ -4556,11 +4677,8 @@ class OttaiBleManager(
             if (old == 0L || kotlin.math.abs(old - start) > RECORD_INTERVAL_MS) {
                 Log.i(TAG, "stream time anchor dataNo=$dataNo start=${start / 1000L} sample=${sampleMs / 1000L} source=$reason reliable=$reliable")
             }
-            // A live-dataNo-derived start estimates activation. Persist it as the authoritative
-            // activeTime so the setup wizard / exported JSON recognise an already-activated sensor
-            // (instead of offering "start warmup") on the next add or import.
-            // On a clock step's probation the anchor may carry a lag: each frame's arrival offers the start.
-            if (reliable && !historyAwaitsArrivalCheck()) offerConfirmedActiveTime(start, dataNo)
+            // After a clock change, wait until we can trust the start time again.
+            if (reliable && !historyAwaitsArrivalCheck()) offerConfirmedActiveTime(start - streamElapsedOffsetMs, dataNo)
             if (effectiveActiveTimeMs() <= 0L) ensureNativePresenceShell("stream-anchor-$reason")
         }
         return sampleMs
@@ -4639,7 +4757,7 @@ class OttaiBleManager(
      */
     private fun nativePresenceStartTimeMs(): Long =
         materials.activeTimeMs.takeIf { it > 0L }
-            ?: streamStartTimeMs.takeIf { it > 0L && streamStartReliable }
+            ?: (streamStartTimeMs - streamElapsedOffsetMs).takeIf { it > 0L && streamStartReliable }
             ?: 0L
 
     // ---- activation (gated) ----
@@ -4830,6 +4948,7 @@ class OttaiBleManager(
         materials = materials.copy(activeTimeMs = 0L)
         provisionalActiveTimeMs = now
         streamStartTimeMs = 0L
+        streamElapsedOffsetMs = 0L
         streamStartReliable = false
         streamNotifyPhaseKnown = false
         synchronized(acceptedLiveSampleTimes) { acceptedLiveSampleTimes.clear() }

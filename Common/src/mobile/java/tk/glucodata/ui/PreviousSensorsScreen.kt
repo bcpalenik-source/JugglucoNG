@@ -324,6 +324,7 @@ internal fun PreviousSensorHistory(
         graphSmoothingMinutes = remember { tk.glucodata.DataSmoothing.graphSmoothingMinutes(context) },
         evaluationSmoothingMinutes = remember { tk.glucodata.DataSmoothing.localSmoothingMinutes(context) },
         graphCollapseMinutes = remember { tk.glucodata.DataSmoothing.graphCollapseMinutes(context) },
+        causalSmoothing = remember { tk.glucodata.DataSmoothing.useCausalFilter(context) },
         previewWindowMode = preview,
         calibrations = calibrations.filter { SensorIdentity.matches(it.sensorId, id) },
         title = title, onBack = onBack, chartRangeColors = colors,

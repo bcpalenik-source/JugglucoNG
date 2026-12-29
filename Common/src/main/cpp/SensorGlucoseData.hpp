@@ -980,7 +980,11 @@ public:
     return getstarttime() + expectedWearDuration();
   }
 
-  uint32_t getmaxtime() const {
+  // With customCalibrationExtension false, the record's own end before the
+  // rolling custom-calibration extension below: Clone's live cutoff uses
+  // that, so an expired record kept for history backfill does not stay
+  // eligible for live sending indefinitely.
+  uint32_t getmaxtime(bool customCalibrationExtension = true) const {
     auto *info = getinfo();
     if (!info)
       return 0;
@@ -1013,7 +1017,7 @@ public:
     // If user enabled Custom Calibration (index != 0), we allow the sensor to
     // remain active even if physically expired, to enable history backfill and
     // analysis.
-    if (info->useCustomCalibration) {
+    if (customCalibrationExtension && info->useCustomCalibration) {
       time_t now = ::time(nullptr);
       if (maxtime < now) {
         // Sensor is expired but Custom Cal is active. Extend logical life.
@@ -3114,6 +3118,11 @@ void setbackuptime(int ind,uint32_t starttime) {
     if (!info || !starttime)
       return;
     const std::lock_guard<std::recursive_mutex> rebasing(pollWriteMutex());
+
+    // Nightscout indexes getPolldata() relative to pollstart. The old
+    // offset is meaningless after clearing the polls. Rewind even at zero
+    // so a late acknowledgement cannot skip the new window.
+    nightscoutHistoryProgress.rewind(0, info->nightiter);
 
     // The Health Connect cursor is a poll index, and direct-stream indices
     // count minutes from starttime. Left alone it points into the old window:

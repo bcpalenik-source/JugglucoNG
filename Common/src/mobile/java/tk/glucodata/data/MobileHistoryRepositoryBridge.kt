@@ -56,6 +56,12 @@ object MobileHistoryRepositoryBridge : HistoryRepositoryBridge {
     ): HistoryWriteOutcome =
         HistoryRepository.storeHistoryBatchAsync(sensorSerial, timestamps, valuesMgdl, rawValuesMgdl, listener)
 
+    override fun storeWatchTailBlocking(
+        sensorSerial: String, timestamps: LongArray, valuesMgdl: FloatArray, rawValuesMgdl: FloatArray,
+    ): Boolean? = kotlinx.coroutines.runBlocking {
+        HistoryRepository().storeWatchTail(sensorSerial, timestamps, valuesMgdl, rawValuesMgdl)
+    }
+
     override fun storeHistoryBatchBlocking(
         sensorSerial: String,
         timestamps: LongArray,
@@ -153,4 +159,10 @@ object MobileHistoryRepositoryBridge : HistoryRepositoryBridge {
         startTimeMs: Long,
         isMmol: Boolean,
     ): List<GlucosePoint> = HistoryRepository.getHistoryForNotificationForSensor(sensorSerial, startTimeMs, isMmol)
+
+    override fun getHistoryForSensorBlocking(
+        sensorSerial: String,
+        startTimeMs: Long,
+        isMmol: Boolean,
+    ): List<GlucosePoint>? = HistoryRepository.getHistoryForSensorBlocking(sensorSerial, startTimeMs, isMmol)
 }

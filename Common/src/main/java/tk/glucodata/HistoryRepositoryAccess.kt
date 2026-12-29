@@ -87,6 +87,11 @@ object HistoryRepositoryAccess {
         }.onFailure { Log.stack(TAG, "storeHistoryBatchAsync failed", it) }
             .getOrDefault(HistoryWriteOutcome.FAILED)
 
+    fun storeWatchTailBlocking(
+        sensorSerial: String, timestamps: LongArray, valuesMgdl: FloatArray, rawValuesMgdl: FloatArray,
+    ): Boolean? = runCatching { bridge?.storeWatchTailBlocking(sensorSerial, timestamps, valuesMgdl, rawValuesMgdl) }
+        .onFailure { Log.stack(TAG, "storeWatchTailBlocking failed", it) }.getOrNull()
+
     @JvmStatic
     @JvmOverloads
     fun storeHistoryBatchBlocking(
@@ -228,6 +233,22 @@ object HistoryRepositoryAccess {
         val resolvedSerial = sensorSerial?.takeIf { it.isNotBlank() } ?: return null
         return runCatching { bridge?.getHistoryForNotificationForSensor(resolvedSerial, startTimeMs, isMmol) }
             .onFailure { Log.stack(TAG, "getHistoryForSensor failed", it) }
+            .getOrNull()
+    }
+
+    /**
+     * Only [sensorSerial]'s own stored rows (never imported or unknown-source
+     * history), or null when Room is unavailable or the query failed.
+     */
+    @JvmStatic
+    fun getSensorOnlyHistory(
+        sensorSerial: String?,
+        startTimeMs: Long,
+        isMmol: Boolean,
+    ): List<GlucosePoint>? {
+        val resolvedSerial = sensorSerial?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching { bridge?.getHistoryForSensorBlocking(resolvedSerial, startTimeMs, isMmol) }
+            .onFailure { Log.stack(TAG, "getSensorOnlyHistory failed", it) }
             .getOrNull()
     }
 }

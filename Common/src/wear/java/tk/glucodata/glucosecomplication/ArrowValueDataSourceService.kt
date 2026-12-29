@@ -34,6 +34,7 @@ import androidx.wear.watchface.complications.data.SmallImage
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageType
+import androidx.wear.watchface.complications.data.TimeRange
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
@@ -43,6 +44,7 @@ import tk.glucodata.Log
 import tk.glucodata.MainActivity
 import tk.glucodata.Notify
 import java.lang.Math.min
+import java.time.Instant
 
 class ArrowValueDataSourceService: SuspendingComplicationDataSourceService()  {
 private var glview: WearComplicationValue? =null
@@ -77,6 +79,8 @@ fun getview(type: ComplicationType):WearComplicationValue {
 
         val reading = GlucoseComplicationData.previewReading()
         val tapAction = GlucoseComplicationData.tapAction()
+        GlucoseComplicationData.valueArrowTextData(type, reading, "Glucose+arrow", tapAction, preview = true)
+            ?.let { return it }
         return when (type) {
         
 /*         MONOCHROMATIC_IMAGE -> {
@@ -104,24 +108,6 @@ fun getview(type: ComplicationType):WearComplicationValue {
                 PhotoImageComplicationData.Builder(photoImage = icon, contentDescription = PlainComplicationText.Builder("Glucose+arrow").build()
                 ).setTapAction(tapAction).build()
             } 
-            SHORT_TEXT -> GlucoseComplicationData.shortValueData(
-                reading,
-                "Glucose+arrow",
-                tapAction,
-                arrowIcon(reading),
-            )
-            LONG_TEXT -> GlucoseComplicationData.longTextData(
-                reading,
-                "Glucose+arrow",
-                tapAction,
-                arrowIcon(reading),
-            )
-            RANGED_VALUE -> GlucoseComplicationData.rangedValueData(
-                reading,
-                "Glucose+arrow",
-                tapAction,
-                arrowIcon(reading),
-            )
             SMALL_IMAGE ->
             //ComplicationType.SMALL_IMAGE -> 
             {
@@ -152,30 +138,8 @@ fun getview(type: ComplicationType):WearComplicationValue {
         val complicationPendingIntent = GlucoseComplicationData.tapAction()
     val type=        request.complicationType
       val glucose = GlucoseComplicationData.currentReading()
-      if (type == SHORT_TEXT) {
-          return GlucoseComplicationData.shortValueData(
-              glucose,
-              "Glucose Arrow+Value",
-              complicationPendingIntent,
-              glucose?.let { arrowIcon(it) },
-          )
-      }
-      if (type == LONG_TEXT) {
-          return GlucoseComplicationData.longTextData(
-              glucose,
-              "Glucose Arrow+Value",
-              complicationPendingIntent,
-              glucose?.let { arrowIcon(it) },
-          )
-      }
-      if (type == RANGED_VALUE) {
-          return GlucoseComplicationData.rangedValueData(
-              glucose,
-              "Glucose Arrow+Value",
-              complicationPendingIntent,
-              glucose?.let { arrowIcon(it) },
-          )
-      }
+      GlucoseComplicationData.valueArrowTextData(type, glucose, "Glucose Arrow+Value", complicationPendingIntent)
+          ?.let { return it }
       val bitmap=
       if(glucose==null) {
          Log.i(LOG_ID,"glucose==null")
@@ -193,37 +157,28 @@ fun getview(type: ComplicationType):WearComplicationValue {
 	}
 
 	val image=Icon.createWithBitmap(bitmap)
+    // Same deadline as the text forms: the bitmap must not outlive the
+    // reading it was drawn from.
+    val validRange = if (glucose == null) TimeRange.ALWAYS else
+        TimeRange.before(Instant.ofEpochMilli(glucose.timeMillis + Notify.glucosetimeout))
     return when (type) {
          PHOTO_IMAGE -> {
          Log.i(LOG_ID,"PHOTO_IMAGE")
-                PhotoImageComplicationData.Builder( image , contentDescription = PlainComplicationText.Builder("Glucose Arrow+Value").build()).setTapAction(complicationPendingIntent).build()
+                PhotoImageComplicationData.Builder( image , contentDescription = PlainComplicationText.Builder("Glucose Arrow+Value").build()).setTapAction(complicationPendingIntent).setValidTimeRange(validRange).build()
 			    }
 
            else -> {
              Log.i(LOG_ID,"SMALL_IMAGE")
-                SmallImageComplicationData.Builder( SmallImage.Builder( image, SmallImageType.PHOTO).build(), contentDescription = PlainComplicationText.Builder("Glucose Arrow+Value").build()).setTapAction(complicationPendingIntent).build()
+                SmallImageComplicationData.Builder( SmallImage.Builder( image, SmallImageType.PHOTO).build(), contentDescription = PlainComplicationText.Builder("Glucose Arrow+Value").build()).setTapAction(complicationPendingIntent).setValidTimeRange(validRange).build()
 //		setAmbientImage(Icon ambientImage) ??
 			    }
             }
 
     }
 
-    /**
-     * Just the arrow, drawn as a mask for the face to tint. The SHORT_TEXT and
-     * RANGED_VALUE forms already carry the value in their text field, so the
-     * time caption the ICON form uses would only shrink the arrow here.
-     */
-    private fun arrowIcon(reading: GlucoseComplicationData.Reading): Icon =
-        Icon.createWithBitmap(
-            ComplicationRenderer.arrowBitmap(
-                ICON_PX, reading.rate, ComplicationRenderer.ICON_TINT,
-            )
-        )
-
     companion object {
         private const val LOG_ID = "ArrowValueDataSourceService"
         private const val VALUE_ARROW_PX = 384
-        private const val ICON_PX = 256
    private val complicationDataSourceUpdateRequester = ComplicationDataSourceUpdateRequester.create( context=tk.glucodata.Applic.app, complicationDataSourceComponent = ComponentName(tk.glucodata.Applic.app,
        ArrowValueDataSourceService::class.java
    ))

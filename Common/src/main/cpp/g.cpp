@@ -1240,19 +1240,52 @@ fromjava(getSensorUiSnapshot)(JNIEnv *env, jclass cl, jstring jsensor) {
   const auto *info = sens->getinfo();
   // [5] is the managed driver family: the kind in [0] is Libre 2 by
   // elimination for every shell a Kotlin driver writes into.
-  const jlong values[6]{
+  // [6] is the persisted managed-driver wear duration in minutes, not
+  // the generic native end-time estimate or the size of the poll store.
+  const jlong values[7]{
       static_cast<jlong>(sensorKindForUi(sens)),
       static_cast<jlong>(info ? info->viewMode : 0),
       static_cast<jlong>(sens->getstarttime()) * 1000LL,
       static_cast<jlong>(sens->expectedEndTime()) * 1000LL,
       static_cast<jlong>(sens->officialendtime()) * 1000LL,
-      static_cast<jlong>(info ? info->managedFamilyCode() : 0)};
-  jlongArray result = env->NewLongArray(6);
+      static_cast<jlong>(info ? info->managedFamilyCode() : 0),
+      static_cast<jlong>(info && info->managedFamilyCode() ? info->wearduration2 : 0)};
+  jlongArray result = env->NewLongArray(7);
   if (!result) {
     return nullptr;
   }
-  env->SetLongArrayRegion(result, 0, 6, values);
+  env->SetLongArrayRegion(result, 0, 7, values);
   return result;
+}
+
+// A history shell can look like Libre 2 by elimination. Test for real,
+// family-specific provisioning without exposing any pairing material to Java.
+extern "C" JNIEXPORT jint JNICALL fromjava(wearNativeSetupKind)(
+    JNIEnv *env, jclass, jstring jsensor) {
+  const auto *hist = findSensorByName(env, jsensor);
+  if (!hist || hist->error() || !hist->getinfo() || hist->sensorIndex < 0 ||
+      sensors->getsensor(hist->sensorIndex)->finished)
+    return 0;
+  const auto *info = hist->getinfo();
+  if (info->managedFamilyCode() || hist->isMirrorShell()) return 0;
+  if (hist->isAir()) {
+    const auto &pin = info->airData.pinCode;
+    return std::all_of(std::begin(pin), std::end(pin),
+                       [](char c) { return c >= 0x20 && c <= 0x7e; })
+        ? careSensAirKind : 0;
+  }
+  // An explicit local scan of an existing history shell sets the family
+  // and scan time but need not copy the full QR again. Pairing is local.
+  if (hist->isAccuChek()) return info->lastscantime != 0 ? 0x20 : 0;
+  if (hist->isSibionics())
+    return info->siIdlen > 0 && info->siIdlen <= sizeof(info->siId) ? 0x10 : 0;
+  if (hist->isLibre2() && hist->hasLibrePatchInfo() && hist->hasbluetooth() &&
+      hist->streamingIsEnabled() == 1) {
+    if (hist->getsensorgen() != 2) return 2;
+    const auto auth = info->getauth();
+    if (std::any_of(auth.begin(), auth.end(), [](auto byte) { return byte != 0; })) return 2;
+  }
+  return 0;
 }
 
 extern "C" JNIEXPORT jlong JNICALL fromjava(getWearStreamOrigin)(
@@ -2280,9 +2313,12 @@ extern "C" JNIEXPORT jint JNICALL fromjava(getSensorStreamCapacity)(
   if (!sensors || !sensorId) return 0;
   const char *str = env->GetStringUTFChars(sensorId, nullptr);
   if (!str) return 0;
-  const int index = sensors->sensorindex(str);
+  // Use the writer's lookup order. Managed callbacks can pass the native
+  // short name returned by activeSensors(), not just the full directory name.
+  auto *hist = sensors->getSensorData(str);
+  if (!hist)
+    hist = sensors->gethistshort(str);
   env->ReleaseStringUTFChars(sensorId, str);
-  auto *hist = index >= 0 ? sensors->getSensorData(index) : nullptr;
   return hist && !hist->error() ? static_cast<jint>(hist->pollStorageCapacity()) : 0;
 }
 

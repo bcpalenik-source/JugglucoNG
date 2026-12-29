@@ -2,7 +2,7 @@
     <string name="language">nl</string>
     <string name="languagename">Taal</string>
 
-    <string name="app_name">JugglucoNG</string>
+
 
     <string name="ok">OK</string>
     <string name="cancel">Annuleren</string>
@@ -17,7 +17,7 @@
     <string name="kerfstok_missing_message">Kerfstok niet geïnstalleerd. Je kunt het krijgen in Garmin connectiq</string>
 
     <string name="alarm_description">Te hoog of te laag glucosee</string>
-    <string name="loss_description">Juggluco heeft geen contact met de sensor meer</string>
+    <string name="loss_description">Glucy heeft geen contact met de sensor meer</string>
     <string name="numalarm_description">Herinnering</string>
     <string name="notification_description">Meldt huidige glucose waarde.</string>
     <string name="ongoing_description">Ongoing program</string>
@@ -78,7 +78,7 @@
  <string name="graphrange">"Grafiekbereik: "</string>
  <string name="unit">"Eenheid: "</string>
  <string name="glucoseaxisleft">Glucose-as links</string>
- <string name="startsapp">Scannen start Juggluco</string>
+ <string name="startsapp">Scannen start Glucy</string>
  <string name="disablecamerakey">Disable camera key</string>
  <string name="invertscreen">Scherm omkeren</string>
  <string name="nfcsound">NFC geluid</string>
@@ -211,7 +211,7 @@
  <string name="deleteconnection">Verwijder verbinding?</string>
  <string name="heartrate">Hartslag</string>
 <string name="sensorpermission">Sensors permission</string>
-<string name="sensorpermissionmessage">nodig om hartslag weer te geven. Stel het in via Device Settings, Apps, Permissions, Juggluco</string>
+<string name="sensorpermissionmessage">nodig om hartslag weer te geven. Stel het in via Device Settings, Apps, Permissions, Glucy</string>
  <string name="xdripbroadcast">xDrip broadcast</string>
  <string name="floatglucose">Zwevende glucose</string>
 <string name="fontsize">Lettergrootte</string>
@@ -323,7 +323,7 @@
 <string name="resendwarning">Alle gegevens worden opnieuw verzonden, wat tijd kost en gevolgen kan hebben voor Libreview en Kerfstok</string>
 <string name="parseip">Fout bij interpreteren van IP</string>
 <string name="toomanyhosts">Maximumaantal hosts overschreden</string>
-<string name="senthosts">Juggluco zendt naar maximaal 6 hosts</string>
+<string name="senthosts">Glucy zendt naar maximaal 6 hosts</string>
    <string name="clampnow">Vast nu</string>
     <string name="sendfrom">Zend vanaf:</string>
  <string name="changestartbutton">Begin wijzigen</string>
@@ -345,7 +345,7 @@
 <string name="photomessage">Scan data matrix van een Dexcom G7/ONE+/Flex of Sibionics GS1 sensor of de kloon QR code</string>
    <string name="dexfuture">Voorspel (Dexcom)</string>
    <string name="initializing">Initialiseren</string>
-<string name="startjuggluco">Juggluco draait op telefoon?\n\nWIFI en Bluetooth ingeschakeld?</string>
+<string name="startjuggluco">Glucy draait op telefoon?\n\nWIFI en Bluetooth ingeschakeld?</string>
 <string name="connected">Verbonden!</string>
    <string name="useclose">Sluitknop</string> 
    <string name="filesize">Bestandsgrootte</string> 
@@ -499,14 +499,14 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="amounts">Hoeveelheden</string>
     <string name="scans">Scans</string>
     <string name="stream">Stream</string>
-    
+
     <string name="exchanges">Verzenden/Ontvangen</string>
     <string name="duration_days">dagen</string>
     <string name="sensor_state">Status</string>
 
     <!-- Nieuwe vertalingen -->
     <string name="import_history">Geschiedenis importeren</string>
-    <string name="import_history_desc">Importeer glucosegegevens uit een JugglucoNG-export of CSV-bestand</string>
+    <string name="import_history_desc">Importeer glucosegegevens uit een Glucy-export of CSV-bestand</string>
     <string name="continue_without_sensor">Doorgaan zonder sensor</string>
     <string name="continue_without_sensor_desc">Leg insuline, voeding en vingerprikken vast in het dagboek</string>
     <string name="get_started_desc">Ga aan de slag door je sensor toe te voegen</string>
@@ -514,7 +514,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="select_sibionics_type">Kies sensorvariant</string>
     <string name="or_divider">"  of  "</string>
     <string name="no_sensors_connected">Geen sensoren verbonden</string>
-    
+
     <string name="enter_sensor_codes">Sensorcodes invoeren</string>
     <string name="enter_sensor_label_desc">Voer de codes in die op het sensorlabel staan</string>
     <string name="batch_code_label">Batchcode (10)</string>
@@ -522,23 +522,23 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="serial_number_label">Serienummer</string>
     <string name="serial_number_supporting">Tweede code (10-20 tekens), bijv. %1$s</string>
     <string name="confirm">Bevestigen</string>
-    
+
     <string name="enter_transmitter_code">Zendercode invoeren</string>
     <string name="enter_transmitter_desc">Voer de zender-ID in van het label</string>
     <string name="transmitter_id_label">Zender-ID</string>
     <string name="transmitter_id_supporting">8-12 tekens van zenderlabel</string>
-    
+
     <string name="scan_sensor_title">Scan QR-code</string>
-    <string name="scan_sensor_instruction">Scan de QR-code op je generieke Sibionics-sensordoos.</string>
-    <string name="scan_sensor_instruction_sibionics2">Scan de verbindingscode op de Sibionics 2-zender, of kies de zender hieronder via Bluetooth.</string>
-    <string name="scan_sensor_instruction_gs1procn">Scan de GS1 Pro-labelcode of kies de sensor hieronder via Bluetooth.</string>
-    <string name="scan_sensor_instruction_gs3cn">De Sibionics GS3 (China) koppelt via Bluetooth. Houd de sensor dichtbij en kies hem hieronder uit de lijst.</string>
+    <string name="scan_sensor_instruction">Scan de QR-code op de sensorverpakking</string>
+    <string name="scan_sensor_instruction_sibionics2">Scan de verbindingscode op de Sibionics 2-zender, of kies hem hieronder via Bluetooth</string>
+    <string name="scan_sensor_instruction_gs1procn">Scan de QR-code op de GS1 Pro-verpakking om een nieuwe sensor te activeren\nBluetooth en handmatige invoer werken alleen voor een al geactiveerde sensor</string>
+    <string name="scan_sensor_instruction_gs3cn">De Sibionics GS3 (China) koppelt via Bluetooth — houd de sensor dichtbij en kies hem hieronder uit de lijst</string>
     <string name="scan_qr_button">QR-code scannen</string>
     <string name="select_gallery_button">Selecteer uit galerij</string>
     <string name="skip_fake_sensor">Overslaan (Gebruik nepsensor)</string>
     <string name="enter_code_manually">Code handmatig invoeren</string>
     <string name="continue_action">Doorgaan</string>
-    
+
     <string name="sensor_init_failed">Sensorinitialisatie mislukt</string>
     <string name="sensor_lost_restart">Fout: Sensor verloren. Start installatie opnieuw.</string>
     <string name="invalid_device_name">"Ongeldige apparaatnaam: "</string>
@@ -550,7 +550,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="sibionics_code_not_for_type">Deze code hoort niet bij %1$s. Ga terug en kies het juiste sensortype.</string>
     <string name="sibionics_serial_wrong_type">Dit serienummer past niet bij %1$s. Ga terug en kies het juiste sensortype.</string>
     <string name="no_qr_found">Geen QR-code gevonden in afbeelding</string>
-    
+
     <string name="go">Ga</string>
     <string name="filter_by_date">Filter op datum</string>
     <string name="select_export_format">Selecteer exportformaat</string>
@@ -562,15 +562,15 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="export_history_title">Geschiedenis exporteren</string>
     <string name="export_history_sub">Glucosemetingen opslaan in CSV- of tekstbestand</string>
     <string name="import_history_title">Geschiedenis importeren</string>
-    <string name="import_history_sub">Herstel glucosemetingen uit een JugglucoNG-export of CSV-bestand</string>
+    <string name="import_history_sub">Herstel glucosemetingen uit een Glucy-export of CSV-bestand</string>
     <string name="import_no_glucose">Dit bestand bevat geen glucosegegevens</string>
-    <string name="import_unsupported_file">Niet-ondersteund bestand. Kies een JugglucoNG-export of een CSV-bestand met glucosegeschiedenis.</string>
-    
+    <string name="import_unsupported_file">Niet-ondersteund bestand. Kies een Glucy-export of een CSV-bestand met glucosegeschiedenis.</string>
+
     <string name="delete_reading_title">Meting verwijderen?</string>
     <string name="delete_reading_confirmation">Verwijder deze glucosemeting uit de lokale geschiedenis.</string>
-    
-    
-    
+
+
+
     <string name="alert_sound">Melding geluid</string>
     <string name="vibrate_only">Trillen</string>
     <string name="sound_vibrate">Geluid &amp; Trillen</string>
@@ -585,8 +585,10 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="data_smoothing_window_title">Afvlakvenster</string>
     <string name="data_smoothing_graph_only_title">Alleen grafiek</string>
     <string name="data_smoothing_exchange_only_title">Alleen verzonden waarden</string>
-    <string name="data_smoothing_causal_title">Kalmanfilter voor de huidige waarde</string>
-    <string name="data_smoothing_causal_desc">Schat de nieuwste meting alleen uit eerdere, zodat die later niet verschuift. Grafiek en Nightscout houden het afvlakvenster</string>
+    <string name="data_smoothing_causal_title">Kalmanfilter</string>
+    <string name="data_smoothing_causal_desc">Vlakt elke nieuwe waarde af op basis van eerdere metingen</string>
+    <string name="data_smoothing_method">Afvlakkingsmethode</string>
+    <string name="data_smoothing_average">Lopend gemiddelde</string>
     <string name="data_smoothing_collapse_title">Minder meetwaarden</string>
     <string name="data_smoothing_collapse_summary_format">Elke %1$d min</string>
     <string name="preview_window_title">Voorbeeldvenster</string>
@@ -640,7 +642,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="scheduled_backup_acknowledge">Bevestigen en nieuwste back-up als referentie gebruiken</string>
     <string name="backup_integrity_channel">Waarschuwingen voor back-upintegriteit</string>
     <string name="backup_integrity_channel_desc">Kritieke waarschuwingen wanneer een automatische back-up mogelijk veel minder gegevens bevat</string>
-    <string name="backup_integrity_notification_title">Controleer uw JugglucoNG-back-up</string>
+    <string name="backup_integrity_notification_title">Controleer uw Glucy-back-up</string>
     <string name="backup_integrity_notification_text">De nieuwste back-up is onverwacht kleiner. Oudere back-ups zijn bewaard. Open de back-upinstellingen om dit te controleren.</string>
     <string name="export_everything">Alles</string>
     <string name="export_history_data_desc">Glucosegeschiedenis, journaalitems en insulinepresets</string>
@@ -656,7 +658,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="import_data">Geschiedenis importeren</string>
     <string name="import_data_desc">Herstel glucosemetingen uit CSV-bestand</string>
     <string name="import_data_settings">Gegevens/instellingen importeren</string>
-    <string name="import_data_settings_desc">Herstel geschiedenis-CSV of JugglucoNG-export</string>
+    <string name="import_data_settings_desc">Herstel geschiedenis-CSV of Glucy-export</string>
     <string name="settings_import_confirm_title">Instellingen importeren?</string>
     <string name="settings_import_confirm_message">Dit vervangt appinstellingen, inloggegevens, apparaatsleutels en spiegelconfiguratie en start de app opnieuw.</string>
     <string name="settings_import_successful">Instellingen geïmporteerd. Opnieuw starten…</string>
@@ -773,6 +775,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="volume_vibration_profile">Volume-/trilprofiel</string>
     <string name="ICE">ICE</string>
     <string name="USE_ALARM">Alarm is alarm</string>
+    <string name="glucy_former_name">Voorheen JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Scan de datamatrix op uw Accu-Chek SmartGuide-sensor</string>
     <string name="accuchek_setup_title">Accu-Chek-installatie</string>
@@ -892,7 +895,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="libre_setup_libreview_note_title">Libre 3 + LibreView</string>
     <string name="libre_setup_advanced_options_desc">Pas experimenteel Libre 3-scangedrag aan voordat je koppelt.</string>
     <string name="libre3_nfc_command_title">Libre 3 NFC-opdracht</string>
-    <string name="libre3_nfc_command_desc">Kies welk commando Juggluco verstuurt tijdens de Libre 3 NFC-scan</string>
+    <string name="libre3_nfc_command_desc">Kies welk commando Glucy verstuurt tijdens de Libre 3 NFC-scan</string>
     <string name="libre3_nfc_command_auto">Auto</string>
     <string name="libre3_nfc_command_auto_desc">Gebruik het standaard Libre 3-scangedrag van Juggluco</string>
     <string name="libre3_nfc_command_activate">A0 Activeren</string>
@@ -1499,6 +1502,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="calibration_from_journal_title">Kalibreren met bloedglucosemetingen</string>
     <string name="calibration_from_journal_subtitle">Bloedglucose in het dagboek, van een meter of handmatig ingevoerd, telt ook als kalibratiepunt.</string>
     <string name="calibration_from_journal_badge">Uit dagboek</string>
+    <string name="calibration_auto_meter_title">Automatisch kalibreren vanaf verbonden meter</string>
+    <string name="calibration_auto_meter_subtitle">Een meting van een verbonden meter kalibreert automatisch, maar alleen bij stabiele glucose en dicht bij de sensorwaarde. Anders blijft deze alleen in het dagboek. Dit inschakelen schakelt “Kalibreren met bloedglucosemetingen” uit.</string>
     <string name="sibionics_ble_probe_title">Sibionics BLE in de buurt (FF30)</string>
     <string name="sibionics_ble_probe_desc">Als je sensor hier verschijnt, werkt Bluetooth. Voor volledige installatie heeft QR-scannen nog steeds de voorkeur.</string>
     <string name="sibionics_ble_probe_empty">Nog geen Sibionics-FF30-apparaten gevonden.</string>
@@ -1513,11 +1518,13 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="wear_transport_gms_unavailable">Google Play Services unavailable; Wear transport is disabled.</string>
     <string name="wear_transport_reinit_desc">Force a fresh watch discovery and network sync cycle.</string>
     <string name="wear_watch_app_missing">Horloge-app ontbreekt</string>
-    <string name="wear_watch_app_missing_hint">Installeer Juggluco op dit horloge en tik daarna op vernieuwen.</string>
+    <string name="wear_watch_app_missing_hint">Installeer Glucy op dit horloge en tik daarna op vernieuwen.</string>
     <string name="wear_auto_sensor_switch">Sensor automatisch wisselen</string>
     <string name="wear_auto_sensor_switch_on_desc">Telefoon en horloge geven de sensor zelf door, zodat het apparaat dat binnen bereik is hem uitleest.</string>
     <string name="wear_auto_sensor_switch_off_desc">Alleen het apparaat dat u kiest leest de sensor uit.</string>
     <string name="wear_direct_sensor_on_watch">Directe sensor op horloge</string>
+    <string name="wear_sensor_setup_rejected">Sensor %1$s kon niet worden voorbereid. Controleer of deze op het horloge is ingesteld en probeer het opnieuw.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s kon niet worden voorbereid. Op het horloge kan slechts één Medtrum worden ingesteld. Gebruik je de oude zender niet meer? Houd deze dan in Sensoren op het horloge ingedrukt en kies Vergeten. Ook de bijbehorende metingen worden van het horloge verwijderd. Probeer het daarna opnieuw.</string>
     <string name="wear_direct_sensor_watch_desc">Het horloge zoekt de sensor en neemt Bluetooth over na de eerste geaccepteerde meting.</string>
     <string name="wear_direct_sensor_phone_desc">Companion-modus: de telefoon scant en stuurt metingen.</string>
     <string name="wear_claim_state_phone_owns">Telefoon beheert sensor</string>
@@ -1589,7 +1596,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="insight_unstable_days">Vaak instabiele dagen</string>
     <string name="insight_unstable_days_desc">In dit venster hadden %1$d dagen minder dan 50%% tijd in bereik.</string>
     <string name="mq_fetch_calibration_on_add">Leverancierssessie herstellen bij toevoegen</string>
-    <string name="mq_fetch_calibration_on_add_desc">Als een QR-code of opgeslagen Glutec-inloggegevens beschikbaar zijn, probeert Juggluco tijdens de installatie de MQ-sessiestatus te herstellen.</string>
+    <string name="mq_fetch_calibration_on_add_desc">Als een QR-code of opgeslagen Glutec-inloggegevens beschikbaar zijn, probeert Glucy tijdens de installatie de MQ-sessiestatus te herstellen.</string>
     <string name="mq_bootstrap_button">Leverancierssessie herstellen</string>
     <string name="mq_bootstrap_dialog_title">Leverancierssessie herstellen</string>
     <string name="mq_bootstrap_dialog_desc">Herstel de leverancierssessie via Glutec. Voer hier indien nodig de sensor-QR in; account-, sync- en API-instellingen staan in het MQ / Glutec-account.</string>
@@ -1622,9 +1629,9 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="mq_account_session_valid">Sessie geldig</string>
     <string name="mq_account_session_invalid">Sessie ongeldig</string>
     <string name="mq_manual_calibration_title">Handmatige kalibratie</string>
-    <string name="mq_manual_calibration_desc">Lokaal in Juggluco. Voer een vingerprik-glucosewaarde in in %1$s. Vereist een recent live MQ-pakket.</string>
+    <string name="mq_manual_calibration_desc">Lokaal in Glucy. Voer een vingerprik-glucosewaarde in in %1$s. Vereist een recent live MQ-pakket.</string>
     <string name="mq_follower_title">Glutec-volger</string>
-    <string name="mq_follower_desc">Volg een ander Glutec-account via de cloud van de leverancier. Bij inschakelen wordt in Juggluco een alleen-lezen volgsensor aangemaakt.</string>
+    <string name="mq_follower_desc">Volg een ander Glutec-account via de cloud van de leverancier. Bij inschakelen wordt in Glucy een alleen-lezen volgsensor aangemaakt.</string>
     <string name="mq_follower_account_label">Te volgen account</string>
     <string name="mq_follower_account_desc">Voer het Glutec-telefoonnummer of account in dat u wilt volgen.</string>
     <string name="mq_follower_enabled_summary">Volger aan</string>
@@ -1658,6 +1665,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="mq_friend_request_rejected_message">Deelverzoek afgewezen.</string>
     <string name="mq_friend_request_remark_format">Bericht: %1$s</string>
     <string name="journal_title">Dagboek</string>
+    <string name="wear_journal_on_chart">Dagboek in de grafiek</string>
     <string name="journal_gate_desc">Schakel een dashboard-gericht logboek in met grafiekmarkeringen, snelle acties en insuline-werkingsvensters</string>
     <string name="predictive_simulation_title">Voorspellende simulatie</string>
     <string name="predictive_simulation_summary">Glucose voorspellen met trend, dagboekkoolhydraten, insulinecurves en activiteit</string>
@@ -1774,8 +1782,12 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="journal_show_tab_desc">Voeg Journal toe aan de onderste navigatie</string>
     <string name="journal_type_temp_basal">Tijdelijke basaal</string>
     <string name="journal_dashboard_types_title">Tonen op het hoofdscherm</string>
-    <string name="journal_dashboard_types_desc">Verborgen items verdwijnen alleen uit de hoofdgrafiek en de lijst met metingen. Ze tellen nog steeds mee voor IOB, COB, de voorspelling en de dosishints.</string>
-    <string name="journal_entry_types_order_desc">Het +-menu en het toevoegmenu van de grafiek tonen ze in deze volgorde. Sleep aan een greep om er een te verplaatsen.</string>
+    <string name="journal_hide_markers">Markeringen verbergen</string>
+    <string name="journal_show_markers">Markeringen tonen</string>
+    <string name="journal_chart_shortcut">Sneloptie voor markeringen</string>
+    <string name="journal_chart_shortcut_desc">Voeg een optie toe aan het grafiekmenu om markeringen te tonen of te verbergen</string>
+    <string name="journal_dashboard_types_desc">Deze opties gelden alleen voor de grafiek en de lijst met metingen. Verborgen items tellen mee in berekeningen.</string>
+    <string name="journal_entry_types_order_desc">Sleep om beide toevoegmenu’s te ordenen.</string>
     <string name="journal_import_health_activity_desc">Voeg trainingen en stappen toe aan het dagboek</string>
     <string name="journal_section_main_screen">Hoofdscherm</string>
     <string name="journal_section_dosing">Dosering</string>
@@ -1917,6 +1929,9 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="cgm_readiness_exact_alarm_title">Exacte alarmen</string>
     <string name="cgm_readiness_exact_alarm_ready_detail">Exacte alarmplanning is toegestaan.</string>
     <string name="cgm_readiness_exact_alarm_detail">Sta exacte alarmen toe voor betrouwbare herinneringen, reconnect-controles en tijdkritieke alarmen.</string>
+    <string name="cgm_readiness_alarm_over_apps_title">Weergeven over andere apps</string>
+    <string name="cgm_readiness_alarm_over_apps_ready_detail">Alarmen kunnen op volledig scherm openen terwijl je een andere app gebruikt.</string>
+    <string name="cgm_readiness_alarm_over_apps_detail">Zonder deze toestemming verschijnt een alarm alleen als melding terwijl je een andere app gebruikt.</string>
     <string name="cgm_readiness_full_screen_title">Schermvullende alarmen</string>
     <string name="cgm_readiness_full_screen_ready_detail">Alarmen mogen het vergrendelde scherm wekken.</string>
     <string name="cgm_readiness_full_screen_detail">Zonder deze toestemming wekken alarmen het vergrendelde scherm niet meer en verschijnen ze alleen als melding. Android kan haar bij elke app-update weer intrekken; controleer dit na een update.</string>
@@ -2547,12 +2562,12 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="sensor_handover_multiple_text">De sensor is verlopen, maar er zijn meerdere opvolgende sensoren actief. Automatische overdracht overgeslagen; schakel handmatig over.</string>
     <string name="sensor_handover_successor_ready">Opvolgende sensor is klaar; de automatische overdracht neemt het over bij verlopen</string>
     <string name="nightscout_upload_iob">Actieve insuline versturen</string>
-    <string name="nightscout_upload_iob_desc">Juggluco’s IOB gebruiken in plaats van die van Nightscout</string>
+    <string name="nightscout_upload_iob_desc">Glucy’s IOB gebruiken in plaats van die van Nightscout</string>
     <string name="journal_iob_source_remote">Waarden van het uploadende apparaat (Nightscout)</string>
     <string name="ottai_cloud_unbind_title">Deze sensor permanent ontkoppelen?</string>
-    <string name="ottai_cloud_unbind_message">%1$s wordt permanent uit dit Ottai-account verwijderd. Het account kan de referenties daarna niet meer ophalen en de sensor werkt niet meer in de officiële Ottai-app. Reeds in JugglucoNG opgeslagen referenties en sensorstatus blijven ongewijzigd. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="ottai_cloud_unbind_message">%1$s wordt permanent uit dit Ottai-account verwijderd. Het account kan de referenties daarna niet meer ophalen en de sensor werkt niet meer in de officiële Ottai-app. Reeds in Glucy opgeslagen referenties en sensorstatus blijven ongewijzigd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="ottai_cloud_unbind_confirm">Permanent ontkoppelen</string>
-    <string name="ottai_cloud_unbind_success">Sensor permanent ontkoppeld van Ottai. De sensor en opgeslagen referenties in JugglucoNG zijn niet gewijzigd.</string>
+    <string name="ottai_cloud_unbind_success">Sensor permanent ontkoppeld van Ottai. De sensor en opgeslagen referenties in Glucy zijn niet gewijzigd.</string>
     <string name="ottai_cloud_unbind_failed">De sensor kon niet van Ottai worden ontkoppeld.</string>
     <string name="ottai_disconnect_forget_unbind">Inloggegevens verwijderen en ontkoppelen</string>
     <string name="ottai_disconnect_forget_unbind_desc">Verwijdert de opgeslagen sleutels en ontkoppelt de sensor van het Ottai-account. Hij kan daarna niet meer worden verbonden.</string>
@@ -2666,7 +2681,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="sms_max_per_hour">Max. berichten per uur</string>
     <string name="sms_max_per_day">Max. berichten per dag</string>
     <string name="sms_sent_today">Verstuurd in de laatste 24 uur: %1$d</string>
-    <string name="sms_permission_desc">JugglucoNG heeft toestemming nodig om sms\'jes te sturen voordat deze bestemming werkt.</string>
+    <string name="sms_permission_desc">Glucy heeft toestemming nodig om sms\'jes te sturen voordat deze bestemming werkt.</string>
     <string name="sms_permission_grant">Toestaan</string>
     <string name="sms_no_telephony">Dit apparaat kan geen sms versturen.</string>
     <string name="sms_preview_title">Voorbeeld</string>
@@ -2684,7 +2699,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="sms_event_no_data">Al %1$d min geen sensordata</string>
     <string name="sms_event_all_clear">Alles veilig</string>
     <string name="sms_event_relay">Update (geen dataverbinding)</string>
-    <string name="sms_event_test">Testbericht van JugglucoNG</string>
+    <string name="sms_event_test">Testbericht van Glucy</string>
     <string name="sms_body_no_reading">Nog geen meting</string>
 
     <!-- In-app updates (GitHub releases) -->
@@ -2724,13 +2739,13 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="app_updates_verifying_title">Download controleren</string>
     <string name="app_updates_verifying_body">Handtekening en versie worden gecontroleerd voor het installeren.</string>
     <string name="app_updates_ready_title">%1$s klaar om te installeren</string>
-    <string name="app_updates_ready_body">Android vraagt om bevestiging. JugglucoNG sluit en opent opnieuw; sensorverbindingen komen vanzelf terug.</string>
+    <string name="app_updates_ready_body">Android vraagt om bevestiging. Glucy sluit en opent opnieuw; sensorverbindingen komen vanzelf terug.</string>
     <string name="app_updates_up_to_date_title">Je hebt de nieuwste versie</string>
     <string name="app_updates_last_checked">Laatst gecontroleerd %1$s</string>
     <string name="app_updates_never_checked">nooit</string>
     <string name="app_updates_error_title">Controleren op updates mislukt</string>
-    <string name="app_updates_permission_title">Installeren vanuit JugglucoNG toestaan</string>
-    <string name="app_updates_permission_body">Android heeft eenmalig toestemming nodig voordat JugglucoNG zijn eigen update kan installeren.</string>
+    <string name="app_updates_permission_title">Installeren vanuit Glucy toestaan</string>
+    <string name="app_updates_permission_body">Android heeft eenmalig toestemming nodig voordat Glucy zijn eigen update kan installeren.</string>
     <string name="app_updates_permission_action">Instellingen openen</string>
     <string name="app_updates_unsupported_store_title">Updates komen van je appstore</string>
     <string name="app_updates_unsupported_store_body">Deze kopie is geïnstalleerd door %1$s, die updates zelf regelt.</string>
@@ -2741,11 +2756,11 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="app_updates_error_parse">De updatebron gaf iets onverwachts terug.</string>
     <string name="app_updates_error_no_artifact">De nieuwste release heeft geen download voor deze build.</string>
     <string name="app_updates_error_checksum">De download kwam niet overeen met de controlesom en is verwijderd.</string>
-    <string name="app_updates_error_signature">De gedownloade APK is met een andere sleutel ondertekend en is verwijderd. Installeer JugglucoNG alleen via de officiële releasepagina.</string>
+    <string name="app_updates_error_signature">De gedownloade APK is met een andere sleutel ondertekend en is verwijderd. Installeer Glucy alleen via de officiële releasepagina.</string>
     <string name="app_updates_error_package">De gedownloade APK hoort bij een andere app.</string>
     <string name="app_updates_error_downgrade">Die release is niet nieuwer dan de geïnstalleerde versie.</string>
     <string name="app_updates_error_storage">Niet genoeg vrije ruimte voor de download.</string>
-    <string name="app_updates_error_install_permission">JugglucoNG mag nog geen apps installeren.</string>
+    <string name="app_updates_error_install_permission">Glucy mag nog geen apps installeren.</string>
     <string name="app_updates_error_install_failed">De installatie is niet voltooid.</string>
     <string name="app_updates_error_cancelled">Installatie geannuleerd.</string>
     <string name="app_updates_source_title">Updatebron</string>
@@ -3048,7 +3063,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="wearos_config_title">Wear OS-configuratie</string>
     <string name="watch_status_section">Horlogestatus</string>
     <string name="watch_none_found">Geen Wear OS-horloges gevonden</string>
-    <string name="watch_none_found_hint">Open Juggluco op het horloge en tik dan op vernieuwen</string>
+    <string name="watch_none_found_hint">Open Glucy op het horloge en tik dan op vernieuwen</string>
     <string name="watch_routing_section">Routering</string>
     <string name="watch_enter_amounts">Hoeveelheden op het horloge invoeren</string>
     <string name="watch_enter_amounts_on">Invoer op het horloge wordt opgeslagen en met de telefoon gesynchroniseerd.</string>
@@ -3096,6 +3111,8 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="aidex_adaptive_v2_desc">Adaptieve schatting uit het ruwe signaal met een waarschijnlijk bereik</string>
     <string name="aidex_algorithm_rebuilding">Sensorgeschiedenis wordt opnieuw berekend</string>
     <string name="aidex_algorithm_failed">Sensorgeschiedenis kon niet opnieuw worden berekend</string>
+    <string name="voice_sensor_connection_sound">Verbindingsgeluid voor de sensor</string>
+    <string name="voice_sensor_connection_desc">Bij de eerste verbinding of na een lange onderbreking</string>
     <string name="voice_chime_title">Signaal vóór glucose</string>
     <string name="voice_chime_desc">Eerst een korte toon, zodat je luistert als de waarde wordt uitgesproken</string>
     <string name="voice_speak_twice_title">Twee keer voorlezen</string>
@@ -3121,7 +3138,6 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="data_smoothing_target_sent_desc">Broadcasts en uploads naar andere apps</string>
     <string name="data_smoothing_fewer_summary_format">Minder meetwaarden: %1$s</string>
     <string name="data_smoothing_collapse_desc_match">Eén waarde per %1$d min</string>
-    <string name="data_smoothing_collapse_desc_capped">Eén waarde per 5 min., afgevlakt over %1$d min</string>
     <string name="data_smoothing_preserve_originals">De oorspronkelijke meetwaarden blijven bewaard</string>
     <string name="data_smoothing_scope_current_only">Alleen huidige glucose</string>
     <string name="data_smoothing_scope_chart_and_current">Grafiek en huidige glucose</string>
@@ -3138,7 +3154,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
 
     <string name="alert_sound_volume">Volume van het alarmgeluid</string>
     <string name="watch_forwarding_section">Via telefoonmeldingen</string>
-    <string name="watch_forwarding_title">Glucose doorsturen</string>
+    <string name="watch_forwarding_title">Meldingen doorsturen</string>
     <string name="watch_forwarding_standard">Standaard Android</string>
     <string name="watch_forwarding_alarms_only">Alleen alarmen</string>
     <string name="watch_forwarding_every_reading">Elke nieuwe waarde</string>
@@ -3561,9 +3577,9 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="libre3_managed_settings_desc">Ontvanger-ID en verbindingsgegevens</string>
     <string name="libre3_managed_receiver_account">LibreView-account-ID gebruiken</string>
     <string name="libre3_managed_receiver_desc">Ontvanger-ID %1$s</string>
-    <string name="libre3_managed_identity_none">Niet gedownload</string>
+    <string name="libre3_managed_identity_none">Niet ingesteld</string>
     <string name="libre3_managed_identity_list">App-identiteitenset %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">JugglucoNG downloadt deze gegevens normaal bij het scannen van een Libre 3-sensor.</string>
+    <string name="libre3_managed_identity_desc">Glucy gebruikt deze gegevens om verbinding te maken met Libre 3-sensoren.</string>
     <string name="libre3_managed_receiver_own">Ontvanger-ID van de telefoon %1$s</string>
     <string name="libre3_managed_receiver_help">Gebruik dezelfde ontvanger-ID bij het overzetten van een actieve sensor.</string>
     <string name="libre3_managed_credentials">Verbindingsgegevens</string>
@@ -3572,7 +3588,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="libre3_managed_remove_title">Verbindingsgegevens verwijderen?</string>
     <string name="libre3_managed_remove_desc">Verbonden sensoren kunnen stoppen met het sturen van metingen totdat de gegevens zijn hersteld.</string>
     <string name="libre3_managed_identity_source">Bron %1$s (sha256 %2$s…) via %3$s</string>
-    <string name="libre3_managed_identity_download">Identiteiten downloaden</string>
+    <string name="libre3_managed_identity_download">Verbindingsgegevens instellen</string>
     <string name="libre3_managed_source_url">URL van identiteitsbron (https)</string>
     <string name="libre3_managed_source_digest">SHA-256 van identiteitsbestand</string>
     <string name="libre3_managed_source_save">Deze bron gebruiken</string>
@@ -3582,14 +3598,16 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="libre3_managed_identity_remove">Verwijderen</string>
     <string name="libre3_managed_identity_imported">%1$d app-identiteiten geïmporteerd</string>
     <string name="libre3_managed_identity_import_failed">Verbindingsgegevens konden niet worden geladen: %1$s</string>
-    <string name="libre3_managed_identity_missing">Open onder Sensoren Sensor toevoegen → Libre → Libre 3 om de verbindingsgegevens te downloaden.</string>
+    <string name="libre3_managed_identity_missing">Ga naar Sensoren → Sensor toevoegen → Libre → Libre 3 om de verbindingsgegevens in te stellen.</string>
     <string name="libre3_status_services_missing">Sensordiensten ontbreken; opnieuw proberen</string>
     <string name="libre3_lingo_identity_missing">Open onder Sensoren Sensor toevoegen → Libre → Libre 3 om vóór het scannen een Lingo-identiteitsbestand te importeren.</string>
     <string name="libre3_lingo_version_unsupported">Deze Lingo-sensor gebruikt een beveiligingsversie die niet wordt ondersteund.</string>
     <string name="libre3_status_certificate_rejected">Sensorcertificaat niet herkend; scan de sensor opnieuw</string>
+    <string name="libre3_status_data_quality">Geen meting (gegevenskwaliteit)</string>
     <string name="libre3_status_identity_missing">Geen Libre 3-app-identiteit geïmporteerd</string>
     <string name="libre3_status_lingo_identity_missing">Geen Lingo-app-identiteit geïmporteerd</string>
     <string name="libre3_status_identity_rejected">Sensor heeft de app-identiteit geweigerd</string>
+    <string name="libre3_status_rescan_nfc">Scan de sensor opnieuw via NFC in de automatische modus met de gekoppelde telefoon</string>
     <string name="libre3_managed_receiver_save_failed">De ontvanger-ID kon niet worden opgeslagen. Controleer de apparaatopslag en probeer opnieuw. NFC-koppeling blijft geblokkeerd totdat de ID is opgeslagen.</string>
 
     <string name="font_weight_light">Licht</string>
@@ -3710,7 +3728,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="clarity_read_settings_error">Kan de Clarity-instellingen niet lezen</string>
     <string name="clarity_save_settings_error">Kan de Clarity-instellingen niet opslaan</string>
     <string name="clarity_unavailable">Clarity-upload is niet beschikbaar in deze versie</string>
-    <string name="clarity_warning">Onofficieel: JugglucoNG meldt zich aan en uploadt zoals de app van Dexcom zelf. Dexcom kan dit op elk moment wijzigen of blokkeren.</string>
+    <string name="clarity_warning">Onofficieel: Glucy meldt zich aan en uploadt zoals de app van Dexcom zelf. Dexcom kan dit op elk moment wijzigen of blokkeren.</string>
     <string name="dashboard_glucose_chart_dots">Glucosemetingen als stippen weergeven</string>
     <string name="dashboard_glucose_chart_dot_size">Grootte van de stippen in de glucosegrafiek</string>
     <!-- FreeStyle Libre 2 reader on a USB cable -->
@@ -3753,7 +3771,7 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="android_auto_glucose_title">Glucose</string>
     <string name="android_auto_loading">Glucose laden…</string>
     <string name="android_auto_no_current_reading">Geen actuele glucosewaarde</string>
-    <string name="android_auto_open_phone">Open JugglucoNG op je telefoon en controleer de sensorverbinding.</string>
+    <string name="android_auto_open_phone">Open Glucy op je telefoon en controleer de sensorverbinding.</string>
     <string name="android_auto_trend">Trend %1$s</string>
     <string name="android_auto_measured_at">Gemeten om %1$s · %2$s</string>
     <string name="android_auto_just_now">zojuist</string>
@@ -3797,4 +3815,74 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="health_connect_section_import">Importeren</string>
     <string name="health_connect_manage_permissions_title">Machtigingen beheren</string>
     <string name="health_connect_manage_permissions_with_count">Machtigingen beheren (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG heet nu Glucy</string>
+    <string name="glucy_rename_body">Een nieuwe naam en een nieuw pictogram. Je sensoren, metingen en instellingen blijven behouden.</string>
+    <string name="wear_open_status_title">Status &amp; instellingen</string>
+    <string name="wear_reset_defaults_confirm">Wear OS-routering op dit horloge resetten en de sensorverbinding terugzetten naar de telefoon?</string>
+    <string name="wear_route_via_phone">Via telefoon</string>
+    <string name="wear_detail_node_id">Horloge-ID</string>
+    <string name="wear_detail_history_chunks">%1$s (%2$d delen)</string>
+    <string name="wear_detail_network_info">Netwerkinfo</string>
+    <string name="wear_updates_title">Horloge-app &amp; updates</string>
+    <string name="wear_alarms_title">Horloge-alarmen</string>
+    <string name="wear_setup_watch">Horloge instellen</string>
+    <string name="wear_sheet_phone_version">Telefoon-app</string>
+    <string name="wear_sheet_watch_version">Horloge-app</string>
+    <string name="wear_install_steps_heading">Installeren of bijwerken</string>
+    <string name="wear_status_protocol_mismatch">Incompatibele horlogeversie</string>
+    <string name="wear_updates_protocol_mismatch">Werk telefoon- en horloge-app bij naar gelijke versies</string>
+    <string name="wear_watches_section">Horloges</string>
+    <string name="wear_phone_activity">Wear OS-activiteit op deze telefoon</string>
+    <string name="wear_history_attempt">Laatste poging om geschiedenis te verzenden</string>
+    <string name="wear_request_queued">Verzoek in wachtrij</string>
+    <string name="wear_no_watch_connected_short">Niet verbonden</string>
+    <string name="wear_open_on_watch">Open Glucy op je horloge</string>
+    <string name="wear_debug_apk">Gebruik de debug-APK voor Wear OS</string>
+    <string name="wear_wireless_debug">Schakel draadloze foutopsporing in</string>
+    <string name="wear_install_on_watch">Installeer op het horloge</string>
+    <string name="wear_installing">Installeren…</string>
+    <string name="wear_use_installer">Met ADB of een Wear OS-installatieprogramma</string>
+    <string name="wear_developer_options">Horloge-instellingen › Ontwikkelaarsopties</string>
+    <string name="wear_matching_build">Gebruik de bijbehorende Wear OS-versie</string>
+    <string name="wear_same_wifi">Verbind beide apparaten met hetzelfde wifi-netwerk</string>
+    <string name="wear_pair_new">Tik op je horloge op Nieuw apparaat koppelen</string>
+    <string name="wear_check_address">Controleer het adres op je horloge</string>
+    <string name="wear_disable_debug">Schakel draadloze foutopsporing uit</string>
+    <string name="wear_no_release">Geen bijpassende horloge-app voor deze versie gevonden.</string>
+    <string name="wear_pair_again">Open Nieuw apparaat koppelen op je horloge en probeer het opnieuw.</string>
+    <string name="wear_last_received">Laatst ontvangen op dit horloge</string>
+    <string name="wear_check_watch_build">Horloge-app controleren</string>
+    <string name="wear_checking_watch_build">Horloge-app wordt gecontroleerd…</string>
+    <string name="wear_watch_build_matches">De horloge-app komt overeen met de telefoon-app</string>
+    <string name="wear_matching_watch_build_available">Er is een bijpassende versie voor het horloge beschikbaar</string>
+    <string name="wear_watch_build_newer">De horloge-app is nieuwer dan de telefoon-app</string>
+    <string name="wear_watch_build_unverified">De geïnstalleerde versie op het horloge kon niet worden gecontroleerd</string>
+    <string name="wear_install_matching_build_action">Bijpassende versie installeren</string>
+    <string name="wear_watch_app_installed">Horloge-app geïnstalleerd</string>
+    <string name="wear_adb_manage">ADB-koppeling</string>
+    <string name="wear_adb_saved">Koppeling opgeslagen</string>
+    <string name="wear_adb_not_saved">Niet opgeslagen</string>
+    <string name="wear_adb_pair_action">Koppelen en opnieuw installeren</string>
+    <string name="wear_adb_pair_again_action">Opnieuw koppelen en installeren</string>
+    <string name="wear_adb_forget">Koppeling op deze telefoon verwijderen</string>
+    <string name="wear_adb_forget_on_watch">Op het horloge: Draadloze foutopsporing › Gekoppelde apparaten</string>
+    <string name="wear_adb_management_description">Koppel via draadloze foutopsporing om de app te installeren</string>
+    <string name="wear_adb_saved_unavailable">Opnieuw verbinden met de opgeslagen koppeling is mislukt. Controleer draadloze foutopsporing of koppel opnieuw.</string>
+    <string name="wear_adb_completion_description">Gebruik deze koppeling 7 dagen opnieuw zolang draadloze foutopsporing ingeschakeld is</string>
+    <string name="wear_adb_keep_updates">Bewaren voor toekomstige updates</string>
+    <string name="wear_adb_tear_down">Afronden zonder opslaan</string>
+    <string name="wear_adb_forget_confirmation">De opgeslagen koppeling wordt van deze telefoon verwijderd. Je moet opnieuw koppelen om updates voor het horloge te installeren.</string>
+
+    <string name="journal_type_blood_pressure">Bloeddruk</string>
+    <string name="journal_bp_value_mmhg">%1$d/%2$d mmHg</string>
+    <string name="journal_bp_pulse_value">%1$d bpm</string>
+    <string name="journal_dashboard_blood_pressure_desc">Markeringen in de grafiek voor geïmporteerde bloeddruk</string>
+    <string name="health_connect_import_blood_pressure_title">Bloeddruk</string>
+    <string name="health_connect_import_blood_pressure_desc">Bloeddrukmetingen aan het dagboek toevoegen</string>
+    <string name="health_connect_blood_pressure_permission_needed">Sta toegang tot bloeddruk toe in Health Connect</string>
+
+    <string name="health_connect_import_resting_heart_rate_title">Rusthartslag</string>
+    <string name="health_connect_import_resting_heart_rate_desc">Toon rusthartslagmarkeringen en bloeddrukpols</string>
+    <string name="health_connect_resting_heart_rate_permission_needed">Sta toegang tot rusthartslag toe in Health Connect</string>
+    <string name="resting_heart_rate_tooltip_value">Rust %1$d bpm</string>
 </resources>

@@ -187,6 +187,7 @@ class DashboardViewModel(
         const val JOURNAL_FOOD_ONLINE_KEY = "dashboard_journal_food_online_enabled"
         const val JOURNAL_EIOB_DISPLAY_KEY = "dashboard_journal_eiob_display_enabled"
         const val JOURNAL_QUICKADD_ALWAYS_NOW_KEY = "dashboard_journal_quickadd_always_now"
+        const val JOURNAL_CHART_SHORTCUT_KEY = "journal_chart_marker_shortcut"
         const val JOURNAL_DASHBOARD_QUICKADD_KEY = "dashboard_journal_quickadd_button"
         const val GLUCOSE_RANGE_COLORS_KEY = "glucose_value_range_colors_enabled"
         const val ARROW_FORECAST_COLORS_KEY = "glucose_arrow_forecast_colors_enabled"
@@ -536,6 +537,8 @@ class DashboardViewModel(
     private val _journalQuickAddAlwaysNow = MutableStateFlow(false)
     val journalQuickAddAlwaysNow = _journalQuickAddAlwaysNow.asStateFlow()
 
+    private val _journalChartShortcutEnabled = MutableStateFlow(false)
+    val journalChartShortcutEnabled = _journalChartShortcutEnabled.asStateFlow()
     private val _journalDashboardQuickAddButton = MutableStateFlow(false)
     val journalDashboardQuickAddButton = _journalDashboardQuickAddButton.asStateFlow()
 
@@ -571,6 +574,12 @@ class DashboardViewModel(
 
     private val _journalHealthConnectWeightEnabled = MutableStateFlow(false)
     val journalHealthConnectWeightEnabled = _journalHealthConnectWeightEnabled.asStateFlow()
+
+    private val _journalHealthConnectBloodPressureEnabled = MutableStateFlow(false)
+    val journalHealthConnectBloodPressureEnabled = _journalHealthConnectBloodPressureEnabled.asStateFlow()
+
+    private val _journalHealthConnectRestingHeartRateEnabled = MutableStateFlow(false)
+    val journalHealthConnectRestingHeartRateEnabled = _journalHealthConnectRestingHeartRateEnabled.asStateFlow()
 
     private val _heartRateChartView = MutableStateFlow(tk.glucodata.ui.HeartRateChartView.OFF)
     val heartRateChartView = _heartRateChartView.asStateFlow()
@@ -958,6 +967,7 @@ class DashboardViewModel(
         val journalFoodOnlineEnabled: Boolean,
         val journalEiobDisplayEnabled: Boolean,
         val journalQuickAddAlwaysNow: Boolean,
+        val journalChartShortcutEnabled: Boolean,
         val journalDashboardQuickAddButton: Boolean,
         val journalBodyWeightKg: Float?,
         val glucoseValueRangeColorsEnabled: Boolean,
@@ -970,6 +980,8 @@ class DashboardViewModel(
         val deltaIntervalMinutes: Int,
         val journalHealthConnectActivityEnabled: Boolean,
         val journalHealthConnectWeightEnabled: Boolean,
+        val journalHealthConnectBloodPressureEnabled: Boolean,
+        val journalHealthConnectRestingHeartRateEnabled: Boolean,
         val heartRateChartView: tk.glucodata.ui.HeartRateChartView,
         val aapsJournalImportEnabled: Boolean,
         val predictiveSimulationEnabled: Boolean,
@@ -1090,6 +1102,7 @@ class DashboardViewModel(
             journalFoodOnlineEnabled = prefs.getBoolean(JOURNAL_FOOD_ONLINE_KEY, true),
             journalEiobDisplayEnabled = prefs.getBoolean(JOURNAL_EIOB_DISPLAY_KEY, true),
             journalQuickAddAlwaysNow = prefs.getBoolean(JOURNAL_QUICKADD_ALWAYS_NOW_KEY, false),
+            journalChartShortcutEnabled = prefs.getBoolean(JOURNAL_CHART_SHORTCUT_KEY, false),
             journalDashboardQuickAddButton = prefs.getBoolean(JOURNAL_DASHBOARD_QUICKADD_KEY, false),
             journalBodyWeightKg = JournalHumanProfile.bodyWeightKg(context),
             glucoseValueRangeColorsEnabled = prefs.getBoolean(GLUCOSE_RANGE_COLORS_KEY, false),
@@ -1104,6 +1117,8 @@ class DashboardViewModel(
             ),
             journalHealthConnectActivityEnabled = tk.glucodata.HealthConnectActivitySync.isEnabled(context),
             journalHealthConnectWeightEnabled = tk.glucodata.HealthConnectActivitySync.isWeightEnabled(context),
+            journalHealthConnectBloodPressureEnabled = tk.glucodata.HealthConnectActivitySync.isBloodPressureEnabled(context),
+            journalHealthConnectRestingHeartRateEnabled = tk.glucodata.HealthConnectActivitySync.isRestingHeartRateEnabled(context),
             heartRateChartView = tk.glucodata.ui.HeartRateChartView.fromStorage(
                 prefs.getString(HEART_RATE_CHART_VIEW_KEY, null)
             ),
@@ -1173,6 +1188,7 @@ class DashboardViewModel(
         _journalFoodOnlineEnabled.value = snapshot.journalFoodOnlineEnabled
         _journalEiobDisplayEnabled.value = snapshot.journalEiobDisplayEnabled
         _journalQuickAddAlwaysNow.value = snapshot.journalQuickAddAlwaysNow
+        _journalChartShortcutEnabled.value = snapshot.journalChartShortcutEnabled
         _journalDashboardQuickAddButton.value = snapshot.journalDashboardQuickAddButton
         _journalBodyWeightKg.value = snapshot.journalBodyWeightKg
         _glucoseValueRangeColorsEnabled.value = snapshot.glucoseValueRangeColorsEnabled
@@ -1185,6 +1201,8 @@ class DashboardViewModel(
         _deltaIntervalMinutes.value = snapshot.deltaIntervalMinutes
         _journalHealthConnectActivityEnabled.value = snapshot.journalHealthConnectActivityEnabled
         _journalHealthConnectWeightEnabled.value = snapshot.journalHealthConnectWeightEnabled
+        _journalHealthConnectBloodPressureEnabled.value = snapshot.journalHealthConnectBloodPressureEnabled
+        _journalHealthConnectRestingHeartRateEnabled.value = snapshot.journalHealthConnectRestingHeartRateEnabled
         _heartRateChartView.value = snapshot.heartRateChartView
         _aapsJournalImportEnabled.value = snapshot.aapsJournalImportEnabled
         _predictiveSimulationEnabled.value = snapshot.predictiveSimulationEnabled
@@ -2107,6 +2125,7 @@ class DashboardViewModel(
         mutateDashboardSetting {
             val context = tk.glucodata.Applic.app
             DataSmoothing.setEnabled(context, enabled)
+            _dataSmoothingCausal.value = DataSmoothing.useCausalFilter(context)
             _chartSmoothingMinutes.value = DataSmoothing.getMinutes(context)
         }
         refreshCurrentDisplayAfterSmoothingChange()
@@ -2292,6 +2311,14 @@ class DashboardViewModel(
         }
     }
 
+    fun setJournalChartShortcutEnabled(enabled: Boolean) {
+        mutateDashboardSetting {
+            val prefs = tk.glucodata.Applic.app.getSharedPreferences("tk.glucodata_preferences", android.content.Context.MODE_PRIVATE)
+            prefs.edit().putBoolean(JOURNAL_CHART_SHORTCUT_KEY, enabled).apply()
+            _journalChartShortcutEnabled.value = enabled
+        }
+    }
+
     fun setJournalDashboardQuickAddButton(enabled: Boolean) {
         mutateDashboardSetting {
             val context = tk.glucodata.Applic.app
@@ -2408,6 +2435,52 @@ class DashboardViewModel(
             )
             _journalHealthConnectWeightEnabled.value = enabled
         }
+    }
+
+    fun setJournalHealthConnectBloodPressureEnabled(enabled: Boolean) {
+        val context = tk.glucodata.Applic.app
+        mutateDashboardSetting {
+            tk.glucodata.HealthConnectActivitySync.setBloodPressureEnabled(context, enabled)
+            _journalHealthConnectBloodPressureEnabled.value = enabled
+        }
+        if (!enabled) return
+        viewModelScope.launch {
+            val access = withContext(Dispatchers.IO) { bloodPressureAccess(context) }
+            if (access.permissionNeeded && _journalHealthConnectBloodPressureEnabled.value) {
+                tk.glucodata.HealthConnectBloodPressure.request(tk.glucodata.MainActivity.thisone)
+            }
+        }
+    }
+
+    private suspend fun bloodPressureAccess(context: android.content.Context): tk.glucodata.BloodPressureAccess = try {
+        tk.glucodata.HealthConnectBloodPressure.access(context)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        tk.glucodata.BloodPressureAccess(sdkAvailable = false, granted = false)
+    }
+
+    fun setJournalHealthConnectRestingHeartRateEnabled(enabled: Boolean) {
+        val context = tk.glucodata.Applic.app
+        mutateDashboardSetting {
+            tk.glucodata.HealthConnectActivitySync.setRestingHeartRateEnabled(context, enabled)
+            _journalHealthConnectRestingHeartRateEnabled.value = enabled
+        }
+        if (!enabled) return
+        viewModelScope.launch {
+            val access = withContext(Dispatchers.IO) { restingHeartRateAccess(context) }
+            if (access.permissionNeeded && _journalHealthConnectRestingHeartRateEnabled.value) {
+                tk.glucodata.HealthConnectRestingHeartRate.request(tk.glucodata.MainActivity.thisone)
+            }
+        }
+    }
+
+    private suspend fun restingHeartRateAccess(context: android.content.Context): tk.glucodata.HeartRateAccess = try {
+        tk.glucodata.HealthConnectRestingHeartRate.access(context)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        tk.glucodata.HeartRateAccess(sdkAvailable = false, granted = false)
     }
 
     fun setHeartRateEnabled(enabled: Boolean) {

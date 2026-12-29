@@ -38,6 +38,7 @@ import tk.glucodata.Applic.isWearable
 import tk.glucodata.Log.doLog
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 //import tk.glucodata.Applic.messagesender
 
@@ -45,6 +46,57 @@ class MessageSender(val activity: Context):CapabilityClient.OnCapabilityChangedL
     private val messageClient by lazy { Wearable.getMessageClient(activity) }
     internal suspend fun requestForecast(nodeId: String, data: ByteArray): ByteArray =
         messageClient.sendRequest(nodeId, tk.glucodata.data.prediction.WearForecast.PATH, data).await()
+
+    internal suspend fun watchReceipts(nodeId: String): WearReceipts.Status? {
+        if (isWearable || !outgoingAllowed()) return null
+        return WearReceipts.decode(messageClient.sendRequest(nodeId, WearReceipts.PATH, byteArrayOf()).await())
+    }
+
+    internal suspend fun watchBuildInfo(nodeId: String): WearBuildInfo? {
+        if (isWearable || !outgoingAllowed()) return null
+        return WearBuildInfo.decode(messageClient.sendRequest(nodeId, WearReceipts.PATH, WearBuildInfo.request()).await())
+    }
+
+    internal suspend fun watchAdbPin(nodeId: String, endpoint: java.net.InetSocketAddress): String? {
+        if (isWearable || !outgoingAllowed()) return null
+        val request = WearAdbPeerProof.request(endpoint) ?: return null
+        return try {
+            WearAdbPeerProof.decodePin(messageClient.sendRequest(nodeId, WearReceipts.PATH, request).await())
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
+
+    /**
+     * A selected journal complication can run before capability discovery finishes.
+     * Await discovery directly instead of consuming its request window on a dropped
+     * fire-and-forget message. Do not change the normal history/ownership discovery.
+     */
+    internal suspend fun sendJournalComplicationRequest(data: ByteArray): Boolean {
+        if (!isWearable || !outgoingAllowed() || wearableApiUnavailable) return false
+        return try {
+            withTimeoutOrNull(8_000L) {
+                val peers = nodes?.takeIf { it.isNotEmpty() }
+                    ?: capabilityClient.getCapability(JUGGLUCOIDENT, CapabilityClient.FILTER_REACHABLE).await().nodes
+                for (peer in peers) {
+                    try {
+                        messageClient.sendMessage(peer.id, WearMessagePath.SYNC2_JOURNAL_REQ.wire, data).await()
+                        return@withTimeoutOrNull true
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // A different reachable phone peer may still accept the request.
+                    }
+                }
+                false
+            } == true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     private val capabilityClient by lazy { Wearable.getCapabilityClient(activity) }
     private val nodeClient by lazy { Wearable.getNodeClient(activity) }
@@ -54,6 +106,19 @@ class MessageSender(val activity: Context):CapabilityClient.OnCapabilityChangedL
         isGalaxy(localnodeall) }
 
     @Volatile var nodes: Set<Node>? = null
+    // A valid request arrived through Play Services from this app's Wear peer.
+    // The capability list may lag first install. This fallback is for history
+    // only: do not prime the ownership/hand-off cache from a sync request.
+    private val historyPeer = AtomicReference<String?>(null)
+
+    private fun historyTargets(): List<String> =
+        historyTargets(nodes.orEmpty().map { it.id }, historyPeer.get())
+
+    private fun sendHistoryTo(nodeId: String, path: WearMessagePath, data: ByteArray, timeoutSeconds: Long): Boolean {
+        val sent = nameSendMessageResult(nodeId, path, data, timeoutSeconds)
+        if (!sent) historyPeer.compareAndSet(nodeId, null)
+        return sent
+    }
     private var nexttimes:LongArray?=null
 
     private fun setnodes(ns:Set<Node>) {
@@ -72,11 +137,21 @@ class MessageSender(val activity: Context):CapabilityClient.OnCapabilityChangedL
         val previousIds = previous.orEmpty().mapTo(HashSet()) { it.id }
         val reachableIds = ns.mapTo(HashSet()) { it.id }
         if (previousIds != reachableIds) {
-            if (isWearable) WearSync2.onRepairPeersChanged(reachableIds)
+            WearProtocol.forgetBareV1(previousIds - reachableIds)
+            SensorOwnershipRuntime.onOwnershipPeersChanged(previousIds - reachableIds, reachableIds - previousIds)
+            if (isWearable) {
+                WearSync2.onRepairPeersChanged(reachableIds)
+                // Pull from the last local reading on discovery and reconnect,
+                // even if the watch activity was already open. The ordinary
+                // request also refreshes prefs, toggles and alarm configuration.
+                if ((reachableIds - previousIds).isNotEmpty()) WearSync2.requestSync()
+            }
             // Negotiate along with discovery traffic, including when the phone
             // re-enables sync and a watch reading locally has no history request.
             for (id in reachableIds - previousIds) {
-                nameSendMessage(id, WearMessagePath.PROTOCOL, WearProtocol.handshake())
+                nameSendMessage(id, WearMessagePath.PROTOCOL, WearProtocol.handshake(requestReply = true))
+                if (isWearable) WearSensorClaim.onRoutePeerAvailable(id)
+                else WearRoutingRequest.onPeerAvailable(id, reconnected = true)
             }
         }
         sendnetinfo();
@@ -155,8 +230,12 @@ public fun startWearOSActivity(nodeName:String) {
     nameSendMessage(nodeName,WearMessagePath.START,data)
     }
 public fun toDefaults(node:Node) {
-    val nodata:ByteArray=byteArrayOf(0)
-    nodeSendmessage(node,WearMessagePath.DEFAULTS,nodata)
+    WearRoutingRequest.clear(node.id)
+    val setOff = WearDirectSet.stopPayload(node.id)
+    if (setOff == null) WearRoutingRequest.stopLegacyIntent(node.id)
+    nodeSendmessage(node, WearMessagePath.DEFAULTS, setOff ?: WearRouteProtocol.legacyCommand(false))
+    // Retry modern OFF even if the native defaults message does not arrive.
+    if (setOff != null) WearDirectSet.scheduleRetry(node.id)
     }
 /*
 private fun startnodedetection(context: Context):String? {
@@ -272,6 +351,9 @@ private fun nodeSendmessage(node:Node,messagePath: WearMessagePath,data:ByteArra
     public fun sendToggleState(nodeName:String,data:ByteArray) {
         nameSendMessage(nodeName,WearMessagePath.TOGGLES,data)
      }
+    internal fun sendToggleStateChecked(nodeId: String, payload: ByteArray): Boolean =
+        nameSendMessageResult(nodeId, WearMessagePath.TOGGLES, payload, timeoutSeconds = 5L)
+
     /** Phone: mirrors full built-in alert configs (thresholds, sound/delivery, evaluation). */
     public fun sendAlertConfig(data:ByteArray) {
         sendmessage(WearMessagePath.ALERT_CONFIG,data)
@@ -308,8 +390,24 @@ private fun nodeSendmessage(node:Node,messagePath: WearMessagePath,data:ByteArra
     public fun sendbluetooth( name:String,on:Boolean) {
         sendbool(WearMessagePath.BLUETOOTH,name,on)
      }
-    public fun sendSensorHandoff(name:String, data:ByteArray): Boolean {
-        return nameSendMessageResult(name, WearMessagePath.SENSOR_HANDOFF, data)
+    // Capable peers use one complete, explicitly acknowledged route set.
+    internal fun sendDirectSetRoute(name: String, data: ByteArray): Boolean =
+        nameSendMessageResult(name, WearMessagePath.BLUETOOTH, data, timeoutSeconds = 5L)
+    internal fun sendDirectSetReply(name: String, data: ByteArray): Boolean =
+        nameSendMessageResult(name, WearMessagePath.SENSOR_CLAIM_STATUS, data, timeoutSeconds = 5L)
+    // Released single-sensor peers use exactly one byte. Recheck capability
+    // here too: discovery can upgrade a peer while an old ON is queued.
+    // Legacy OFF remains available for safe return/retirement.
+    internal fun sendLegacyDirectRoute(name: String, direct: Boolean): Boolean =
+        (!direct || WearProtocol.directSetCapability(name) == false) &&
+            nameSendMessageResult(name, WearMessagePath.BLUETOOTH, WearRouteProtocol.legacyCommand(direct), timeoutSeconds = 5L)
+
+    internal fun sendAutoReturn(name: String, frame: WearRouteProtocol.AutoReturn): Boolean =
+        nameSendMessageResult(name, WearMessagePath.SYNC2_RETURN, WearRouteProtocol.encodeAutoReturn(frame), timeoutSeconds = 5L)
+
+    @JvmOverloads
+    public fun sendSensorHandoff(name:String, data:ByteArray, timeoutSeconds: Long = 60L): Boolean {
+        return nameSendMessageResult(name, WearMessagePath.SENSOR_HANDOFF, data, timeoutSeconds = timeoutSeconds)
      }
     private fun sendOnmessages( node:String,on:Boolean) {
         if(doLog) {Log.i(LOG_ID,"sendNameMessageOn($node,$on)");}
@@ -368,11 +466,7 @@ companion object {
     @JvmStatic
     fun sendSensorClaimStatus() {
         if (!isWearable) return
-        val sender = messagesender ?: return
-        sender.sendmessage(
-            WearMessagePath.SENSOR_CLAIM_STATUS,
-            byteArrayOf(WearSensorClaim.currentStateValue().toByte()),
-        )
+        messagesender?.sendmessage(WearMessagePath.SENSOR_CLAIM_STATUS, byteArrayOf(WearSensorClaim.currentStateValue().toByte()))
     }
 
     @JvmStatic
@@ -454,11 +548,17 @@ companion object {
         val context = Applic.app ?: return false
         if (!GoogleServices.isPlayServicesAvailable(context)) return false
         return runCatching {
+            // The caller may have already revoked the route, or be recovering
+            // stale disabled-companion prefs. Persist the OFF revision first.
+            val setOff = WearDirectSet.stopPayload(nodeId)
+            if (setOff == null) WearRoutingRequest.stopLegacyIntent(nodeId)
+            val payload = setOff ?: WearRouteProtocol.legacyCommand(false)
             Wearable.getMessageClient(context)
-                .sendMessage(nodeId, WearMessagePath.BLUETOOTH.wire, byteArrayOf(0))
+                .sendMessage(nodeId, WearMessagePath.BLUETOOTH.wire, payload)
                 .addOnFailureListener { th ->
                     Log.stack(LOG_ID, "stop direct sensor on $nodeId", th)
                 }
+            if (outgoingAllowed() && setOff != null) WearDirectSet.scheduleRetry(nodeId)
             true
         }.onFailure { th ->
             Log.stack(LOG_ID, "queue direct sensor stop on $nodeId", th)
@@ -529,6 +629,12 @@ companion object {
         val target = nodeName ?: return
         val sender = messagesender ?: return
         sender.nameSendMessage(target, WearMessagePath.PROTOCOL, WearProtocol.handshake())
+    }
+
+    /** Re-negotiate a peer after process restart or a missed discovery report. */
+    internal fun requestProtocol(nodeId: String) {
+        messagesender?.nameSendMessage(nodeId, WearMessagePath.PROTOCOL,
+            WearProtocol.handshake(requestReply = true))
     }
 
     /** Called while the companion transport can still notify connected watches. */
@@ -607,6 +713,38 @@ companion object {
         return true
     }
 
+    internal fun noteWearHistoryRequester(nodeId: String) {
+        if (nodeId.isNotBlank() && outgoingAllowed()) messagesender?.historyPeer?.set(nodeId)
+    }
+
+    internal fun historyTargets(advertised: List<String>, requester: String?): List<String> =
+        if (advertised.isNotEmpty()) advertised else listOfNotNull(requester)
+
+    internal fun historyPeerUnreachable(): Boolean {
+        val sender = messagesender ?: return false
+        return sender.nodes != null && sender.historyTargets().isEmpty()
+    }
+
+    internal fun sendHistoryCalibration(data: ByteArray): Boolean {
+        val sender = messagesender ?: return false
+        if (!outgoingAllowed()) return false
+        val advertised = sender.nodes
+        if (!advertised.isNullOrEmpty()) return sendSyncMessage(WearMessagePath.SYNC2_CAL, data)
+        val requester = sender.historyPeer.get() ?: return false
+        return sender.sendHistoryTo(requester, WearMessagePath.SYNC2_CAL, data, timeoutSeconds = 5L)
+    }
+
+    /** Discovered ownership peers only; history requesters are not route evidence. */
+    @JvmStatic fun ownershipTargets(): Set<String> =
+        messagesender?.nodes.orEmpty().mapTo(HashSet()) { it.id }
+
+    /** Unlike the broadcast helper, report the actual targeted transport result. */
+    @JvmStatic fun sendOwnershipReportTo(node: String, data: ByteArray, timeoutSeconds: Long): Boolean {
+        val sender = messagesender ?: return false
+        if (!outgoingAllowed() || sender.nodes?.any { it.id == node } != true) return false
+        return sender.nameSendMessageResult(node, WearMessagePath.SYNC2_OWN, data, timeoutSeconds)
+    }
+
     /**
      * Ordered history transport. Completion of sendMessage is awaited before
      * the next chunk is submitted, so a deep backfill cannot turn into dozens
@@ -616,6 +754,12 @@ companion object {
     public fun sendSyncMessageAwait(messagePath: WearMessagePath, data: ByteArray, timeoutSeconds: Long = 60L): Boolean {
         if (!outgoingAllowed()) return false
         val sender = messagesender ?: return false
+        if (messagePath == WearMessagePath.SYNC2_CHUNK) {
+            val targets = sender.historyTargets()
+            return targets.isNotEmpty() && targets.all {
+                sender.sendHistoryTo(it, messagePath, data, timeoutSeconds)
+            }
+        }
         val targets = sender.nodes?.takeIf { it.isNotEmpty() } ?: return false
         return targets.all { node -> sender.nameSendMessageResult(node.id, messagePath, data, timeoutSeconds = timeoutSeconds) }
     }
@@ -623,8 +767,8 @@ companion object {
     internal fun sendHistoryRepairTo(nodeId: String, path: WearMessagePath, data: ByteArray): Boolean {
         if (!outgoingAllowed()) return false
         val sender = messagesender ?: return false
-        if (sender.nodes?.any { it.id == nodeId } != true) return false
-        return sender.nameSendMessageResult(nodeId, path, data, timeoutSeconds = 5L)
+        if (sender.nodes?.any { it.id == nodeId } != true && sender.historyPeer.get() != nodeId) return false
+        return sender.sendHistoryTo(nodeId, path, data, timeoutSeconds = 5L)
     }
 
     @Keep

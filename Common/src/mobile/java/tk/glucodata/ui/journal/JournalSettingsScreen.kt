@@ -170,7 +170,9 @@ fun JournalSettingsScreen(
 ) {
     val journalEnabled by viewModel.journalEnabled.collectAsStateWithLifecycle()
     val journalNavigationTabEnabled by viewModel.journalNavigationTabEnabled.collectAsStateWithLifecycle()
+    val tempBasals by viewModel.journalTempBasals.collectAsStateWithLifecycle()
     val journalDashboardHiddenTypes by viewModel.journalDashboardHiddenTypes.collectAsStateWithLifecycle()
+    val healthConnectBloodPressureEnabled by viewModel.journalHealthConnectBloodPressureEnabled.collectAsStateWithLifecycle()
     val journalDoseCalculatorEnabled by viewModel.journalDoseCalculatorEnabled.collectAsStateWithLifecycle()
     val insulinEnabled = LocalJournalInsulinUi.current.enabled
     val journalFoodLibraryEnabled by viewModel.journalFoodLibraryEnabled.collectAsStateWithLifecycle()
@@ -178,6 +180,8 @@ fun JournalSettingsScreen(
     val journalDashboardQuickAddButton by viewModel.journalDashboardQuickAddButton.collectAsStateWithLifecycle()
     val journalHealthConnectActivityEnabled by viewModel.journalHealthConnectActivityEnabled.collectAsStateWithLifecycle()
     val journalHealthConnectWeightEnabled by viewModel.journalHealthConnectWeightEnabled.collectAsStateWithLifecycle()
+    val journalHealthConnectBloodPressureEnabled by viewModel.journalHealthConnectBloodPressureEnabled.collectAsStateWithLifecycle()
+    val journalHealthConnectRestingHeartRateEnabled by viewModel.journalHealthConnectRestingHeartRateEnabled.collectAsStateWithLifecycle()
     val aapsJournalImportEnabled by viewModel.aapsJournalImportEnabled.collectAsStateWithLifecycle()
     val heartRateChartView by viewModel.heartRateChartView.collectAsStateWithLifecycle()
     val heartRateEnabled = heartRateChartView != HeartRateChartView.OFF
@@ -329,7 +333,11 @@ fun JournalSettingsScreen(
                         }
                         SettingsItem(
                             title = stringResource(R.string.journal_entry_types_title),
-                            subtitle = journalEntryTypesSummary(journalDashboardHiddenTypes),
+                            subtitle = journalEntryTypesSummary(
+                                hiddenTypes = journalDashboardHiddenTypes,
+                                hasTempBasals = tempBasals.isNotEmpty(),
+                                bloodPressureEnabled = healthConnectBloodPressureEnabled
+                            ),
                             onClick = if (journalEnabled) {
                                 { navController.navigate("settings/journal/entry-types") }
                             } else {
@@ -393,8 +401,14 @@ fun JournalSettingsScreen(
                     if (journalHealthConnectWeightEnabled) {
                         add(stringResource(R.string.health_connect_import_weight_title))
                     }
+                    if (journalHealthConnectBloodPressureEnabled) {
+                        add(stringResource(R.string.health_connect_import_blood_pressure_title))
+                    }
                     if (heartRateEnabled) {
                         add(stringResource(R.string.health_connect_import_heart_rate_title))
+                    }
+                    if (journalHealthConnectRestingHeartRateEnabled) {
+                        add(stringResource(R.string.health_connect_import_resting_heart_rate_title))
                     }
                 }.joinToString(" · ").ifEmpty { stringResource(R.string.journal_health_connect_manage_desc) }
                 Column {
@@ -429,13 +443,23 @@ fun JournalSettingsScreen(
 }
 
 /** "All shown", "All hidden", or the hidden types by name, in the order the switches list them. */
+private fun importedChartTypes(bloodPressureEnabled: Boolean, hasTempBasals: Boolean) = buildList {
+    if (bloodPressureEnabled) add(JournalEntryType.BLOOD_PRESSURE)
+    if (hasTempBasals) add(JournalEntryType.TEMP_BASAL)
+}
+
 @Composable
-private fun journalEntryTypesSummary(hiddenTypes: Set<JournalEntryType>): String {
+private fun journalEntryTypesSummary(
+    hiddenTypes: Set<JournalEntryType>,
+    bloodPressureEnabled: Boolean,
+    hasTempBasals: Boolean
+): String {
     val actionOrder by JournalActionOrderStore.order.collectAsStateWithLifecycle()
-    val hidden = (actionOrder + JournalEntryType.TEMP_BASAL).filter { it in hiddenTypes }
+    val visibleTypes = actionOrder + importedChartTypes(bloodPressureEnabled, hasTempBasals)
+    val hidden = visibleTypes.filter { it in hiddenTypes }
     return when (hidden.size) {
         0 -> stringResource(R.string.journal_entry_types_all_shown)
-        JournalEntryType.entries.size -> stringResource(R.string.journal_entry_types_all_hidden)
+        visibleTypes.size -> stringResource(R.string.journal_entry_types_all_hidden)
         else -> stringResource(
             R.string.journal_entry_types_hidden,
             hidden.map { it.journalActionLabel() }.joinToString(", ")
@@ -455,8 +479,11 @@ fun JournalEntryTypesSettingsScreen(
     viewModel: DashboardViewModel
 ) {
     val journalEnabled by viewModel.journalEnabled.collectAsStateWithLifecycle()
+    val tempBasals by viewModel.journalTempBasals.collectAsStateWithLifecycle()
     val journalDashboardHiddenTypes by viewModel.journalDashboardHiddenTypes.collectAsStateWithLifecycle()
+    val healthConnectBloodPressureEnabled by viewModel.journalHealthConnectBloodPressureEnabled.collectAsStateWithLifecycle()
     val actionOrder by JournalActionOrderStore.order.collectAsStateWithLifecycle()
+    val shortcutEnabled by viewModel.journalChartShortcutEnabled.collectAsStateWithLifecycle()
 
     AppScaffold(
         topBar = {
@@ -468,6 +495,10 @@ fun JournalEntryTypesSettingsScreen(
     ) { padding ->
         JournalEntryTypesContent(
             journalEnabled = journalEnabled,
+            bloodPressureEnabled = healthConnectBloodPressureEnabled,
+            hasTempBasals = tempBasals.isNotEmpty(),
+            shortcutEnabled = shortcutEnabled,
+            onShortcutChange = viewModel::setJournalChartShortcutEnabled,
             hiddenTypes = journalDashboardHiddenTypes,
             actionOrder = actionOrder,
             onShownChange = viewModel::setJournalTypeShownOnDashboard,
@@ -486,14 +517,20 @@ internal fun JournalEntryTypesContent(
     actionOrder: List<JournalEntryType>,
     onShownChange: (JournalEntryType, Boolean) -> Unit,
     onOrderChange: (List<JournalEntryType>) -> Unit,
-    modifier: Modifier = Modifier
+    hasTempBasals: Boolean,
+    shortcutEnabled: Boolean,
+    onShortcutChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    bloodPressureEnabled: Boolean = false
 ) {
     val view = LocalView.current
     // The drop reads the order it lands on, not the one the gesture started from.
     val currentOrder by rememberUpdatedState(actionOrder)
     val currentOnOrderChange by rememberUpdatedState(onOrderChange)
+    val listState = rememberLazyListState().scrollsUnderTopBar()
+    RevealSettingsSearchAnchor(listState, setOf(SettingsSearchAnchors.forRow(R.string.journal_chart_shortcut)))
     LazyColumn(
-        state = rememberLazyListState().scrollsUnderTopBar(),
+        state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -532,29 +569,56 @@ internal fun JournalEntryTypesContent(
                         }
                     }
                 }
-                SettingsSwitchItem(
-                    title = JournalEntryType.TEMP_BASAL.journalActionLabel(),
-                    subtitle = stringResource(R.string.journal_dashboard_temp_basal_desc),
-                    checked = JournalEntryType.TEMP_BASAL !in hiddenTypes,
-                    onCheckedChange = { onShownChange(JournalEntryType.TEMP_BASAL, it) },
-                    icon = JournalEntryType.TEMP_BASAL.journalActionIcon(),
-                    iconTint = journalTypeColor(JournalEntryType.TEMP_BASAL),
-                    enabled = journalEnabled,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-                Text(
-                    text = stringResource(R.string.journal_dashboard_types_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)
-                )
                 Text(
                     text = stringResource(R.string.journal_entry_types_order_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp)
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)
                 )
+                val imported = importedChartTypes(bloodPressureEnabled, hasTempBasals)
+                if (imported.isNotEmpty()) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(top = 12.dp)
+                    ) {
+                        imported.forEachIndexed { index, type ->
+                            SettingsSwitchItem(
+                                title = type.journalActionLabel(),
+                                subtitle = stringResource(
+                                    if (type == JournalEntryType.BLOOD_PRESSURE) R.string.journal_dashboard_blood_pressure_desc
+                                    else R.string.journal_dashboard_temp_basal_desc
+                                ),
+                                checked = type !in hiddenTypes,
+                                onCheckedChange = { onShownChange(type, it) },
+                                icon = type.journalActionIcon(),
+                                iconTint = journalTypeColor(type),
+                                position = cardPosition(index, imported.size),
+                                enabled = journalEnabled,
+                            )
+                        }
+                    }
+                }
             }
+        }
+        item(key = "visibility_note") {
+            Text(
+                text = stringResource(R.string.journal_dashboard_types_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+        item(key = "chart_shortcut") {
+            SettingsSwitchItem(
+                title = stringResource(R.string.journal_chart_shortcut),
+                subtitle = stringResource(R.string.journal_chart_shortcut_desc),
+                icon = Symbols.VisibilityFilled,
+                checked = shortcutEnabled,
+                onCheckedChange = onShortcutChange,
+                searchAnchor = SettingsSearchAnchors.forRow(R.string.journal_chart_shortcut),
+                enabled = journalEnabled,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
     }
 }
