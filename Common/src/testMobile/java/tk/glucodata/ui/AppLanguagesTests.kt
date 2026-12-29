@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import tk.glucodata.R
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
@@ -66,6 +67,20 @@ class AppLanguagesTests {
         assertEquals("Deutsch", AppLanguages.nativeName("de"))
         assertEquals("Русский", AppLanguages.nativeName("ru"))
         assertEquals("Español", AppLanguages.nativeName("es"))
+    }
+
+    @Test
+    fun czechIsLocalizedAndKeepsUntranslatedLegacyHelp() {
+        val czech = resourcesFor(Locale.forLanguageTag("cs"))
+        val english = resourcesFor(Locale.ENGLISH)
+        assertEquals("Čeština", AppLanguages.nativeName("cs"))
+        assertEquals("Kalmanův filtr", czech.getString(R.string.data_smoothing_causal_title))
+        // A locale-qualified short title would hide the phone's real HTML help document.
+        for (resource in listOf(R.string.loghelp, R.string.locationpermission, R.string.nearbypermission)) {
+            val expected = english.getString(resource)
+            assertTrue(expected.contains("<p"))
+            assertEquals(expected, czech.getString(resource))
+        }
     }
 
     @Test
