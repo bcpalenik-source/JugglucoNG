@@ -811,11 +811,15 @@ object SettingsExporter {
     /**
      * Exportable Libre 3 choices live separately in Libre3Persistence.SETTINGS_PREFS_NAME.
      * Preference files that never leave the phone and are never overwritten by an import: they hold
-     * per-sensor pairing material (the Libre 3 BLE PIN, Keystore-sealed identity and kAuth) that is
-     * useless or harmful anywhere else. A restored phone re-pairs the sensor with an NFC scan.
+     * per-sensor pairing material (the Libre 3 BLE PIN, Keystore-sealed identity and kAuth, the
+     * Instara authentication code) that is useless or harmful anywhere else. A restored phone
+     * re-pairs the sensor with an NFC scan or by entering its code again.
      */
     internal val DEVICE_LOCAL_PREFERENCES: Set<String> =
-        setOf(tk.glucodata.drivers.libre3.Libre3Persistence.PREFS_NAME)
+        setOf(
+            tk.glucodata.drivers.libre3.Libre3Persistence.PREFS_NAME,
+            tk.glucodata.drivers.instara.InstaraPersistence.PREFS_NAME,
+        )
 
     private fun JSONObject.keySet(): Set<String> {
         val keys = mutableSetOf<String>()

@@ -77,6 +77,34 @@ class SettingsExporterSecretPrefsTests {
     }
 
     @Test
+    fun instaraAuthCodeIsNeverExportedOrImported() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefsName = tk.glucodata.drivers.instara.InstaraPersistence.PREFS_NAME
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
+            .clear().putString("instara_sn", "TESTCODE").commit()
+        val prefsDir = java.io.File(context.applicationInfo.dataDir, "shared_prefs").apply { mkdirs() }
+        java.io.File(prefsDir, "$prefsName.xml")
+            .writeText("<map><string name=\"instara_sn\">TESTCODE</string></map>")
+
+        val exported = SettingsExporter.buildSharedPreferences(context)
+        assertFalse(exported.has(prefsName))
+        assertFalse(exported.toString().contains("TESTCODE"))
+
+        val payload = JSONObject().put(
+            prefsName,
+            JSONObject().put(
+                "values",
+                JSONObject().put("instara_sn", stringEntry("OTHER123")),
+            ),
+        )
+        SettingsExporter.importSharedPreferences(context, payload)
+        assertEquals(
+            "TESTCODE",
+            context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString("instara_sn", ""),
+        )
+    }
+
+    @Test
     fun legacyBackupCannotRestoreSecretPreferences() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("lumiflex_cloud", Context.MODE_PRIVATE).edit().clear().commit()

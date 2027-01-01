@@ -6,7 +6,8 @@ import java.security.MessageDigest
 
 object InstaraPersistence {
 
-    private const val PREFS_NAME = "tk.glucodata_instara_prefs"
+    /** Excluded from settings export and import (SettingsExporter.DEVICE_LOCAL_PREFERENCES). */
+    const val PREFS_NAME = "tk.glucodata_instara_prefs"
     private const val KEY_SN = "instara_sn"
     private const val KEY_BT_ADDRESS = "instara_bt_address"
     private const val KEY_SENSOR_START_MS = "instara_sensor_start_ms"
