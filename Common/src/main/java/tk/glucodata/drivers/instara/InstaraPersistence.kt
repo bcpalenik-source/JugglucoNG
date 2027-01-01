@@ -34,7 +34,9 @@ object InstaraPersistence {
     }
 
     fun isPublicSensorId(sensorId: String?): Boolean =
-        sensorId?.trim()?.matches(Regex("INSTARA-[0-9A-F]{12}")) == true
+        // Ids are compared case-insensitively everywhere else, and records can
+        // carry a lowercased copy; canonical form is uppercase.
+        sensorId?.trim()?.matches(Regex("INSTARA-[0-9A-F]{12}", RegexOption.IGNORE_CASE)) == true
 
     /** Public id of the stored sensor, or "" when none is stored. */
     fun getSensorId(context: Context): String = canonicalSensorId(getSerialNumber(context))
