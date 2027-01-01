@@ -3962,4 +3962,10 @@ Stlačením OK se v tomto telefonu vytvoří připojení a zobrazí se QR kód, 
     <string name="glucifer_journal_clear_title">Vymazat deník v Home Assistantu?</string>
     <string name="glucifer_journal_clear_body">Zastaví synchronizaci deníku a po příštím úspěšném připojení vymaže záznamy v Home Assistantu. Záznamy v Glucy zůstanou.</string>
     <string name="glucifer_journal_clear_action">Vymazat a zastavit synchronizaci</string>
+    <string name="instara_sensor_desc">Zadejte 8znakový kód vytištěný na senzoru</string>
+    <string name="instara_sn_hint">Kód senzoru</string>
+    <string name="instara_sn_invalid">Zadejte 8znakový kód vytištěný na senzoru</string>
+    <string name="instara_activation_time">Čas aktivace senzoru (volitelné)</string>
+    <string name="instara_connecting">Čeká se na senzor</string>
+    <string name="instara_saved">Senzor uložen — Glucy se bude dál pokoušet připojit</string>
 </resources>
