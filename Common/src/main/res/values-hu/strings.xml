@@ -3923,4 +3923,10 @@ Az OK megnyomása létrehoz egy kapcsolatot ezen a telefonon, és megjelenít eg
     <string name="glucifer_journal_clear_title">Törli a Home Assistant naplóját?</string>
     <string name="glucifer_journal_clear_body">Leállítja a napló szinkronizálását, és a következő sikeres csatlakozás után törli a Home Assistant naplóbejegyzéseit. A Glucy bejegyzései megmaradnak.</string>
     <string name="glucifer_journal_clear_action">Törlés és szinkronizálás leállítása</string>
+    <string name="instara_sensor_desc">Adja meg a szenzorra nyomtatott 8 karakteres kódot</string>
+    <string name="instara_sn_hint">Szenzorkód</string>
+    <string name="instara_sn_invalid">Adja meg a szenzorra nyomtatott 8 karakteres kódot</string>
+    <string name="instara_activation_time">A szenzor aktiválási ideje (opcionális)</string>
+    <string name="instara_connecting">Várakozás a szenzorra</string>
+    <string name="instara_saved">Szenzor mentve — a Glucy továbbra is megpróbál csatlakozni</string>
 </resources>
