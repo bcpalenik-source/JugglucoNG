@@ -3915,4 +3915,10 @@
     <string name="glucifer_journal_clear_title">Wyczyścić dziennik Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Zatrzymuje synchronizację dziennika i usuwa wpisy w Home Assistant po następnym udanym połączeniu. Wpisy w Glucy pozostają.</string>
     <string name="glucifer_journal_clear_action">Wyczyść i zatrzymaj synchronizację</string>
+    <string name="instara_sensor_desc">Wpisz 8-znakowy kod wydrukowany na czujniku</string>
+    <string name="instara_sn_hint">Kod czujnika</string>
+    <string name="instara_sn_invalid">Wpisz 8-znakowy kod wydrukowany na czujniku</string>
+    <string name="instara_activation_time">Czas aktywacji czujnika (opcjonalnie)</string>
+    <string name="instara_connecting">Oczekiwanie na czujnik</string>
+    <string name="instara_saved">Czujnik zapisany — Glucy będzie nadal próbować się połączyć</string>
 </resources>
