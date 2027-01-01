@@ -3881,4 +3881,10 @@ Tamam\'a basmak bağlantı için QR kod görüntüleyecektir. QR kodu diğer tel
     <string name="glucifer_journal_clear_title">Home Assistant günlüğü temizlensin mi?</string>
     <string name="glucifer_journal_clear_body">Günlük eşitlemesini durdurur ve bir sonraki başarılı bağlantıdan sonra Home Assistant günlük kayıtlarını siler. Glucy kayıtları korunur.</string>
     <string name="glucifer_journal_clear_action">Temizle ve eşitlemeyi durdur</string>
+    <string name="instara_sensor_desc">Sensörde yazan 8 karakterli kodu girin</string>
+    <string name="instara_sn_hint">Sensör kodu</string>
+    <string name="instara_sn_invalid">Sensörde yazan 8 karakterli kodu girin</string>
+    <string name="instara_activation_time">Sensör etkinleştirme saati (isteğe bağlı)</string>
+    <string name="instara_connecting">Sensör bekleniyor</string>
+    <string name="instara_saved">Sensör kaydedildi — Glucy bağlanmayı denemeye devam edecek</string>
 </resources>
