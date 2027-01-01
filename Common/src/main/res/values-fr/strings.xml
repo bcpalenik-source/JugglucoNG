@@ -3861,4 +3861,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_clear_title">Effacer le journal Home Assistant ?</string>
     <string name="glucifer_journal_clear_body">Arrête la synchronisation du journal et efface les entrées dans Home Assistant après la prochaine connexion réussie. Les entrées dans Glucy sont conservées.</string>
     <string name="glucifer_journal_clear_action">Effacer et arrêter la synchronisation</string>
+    <string name="instara_sensor_desc">Saisissez le code à 8 caractères imprimé sur le capteur</string>
+    <string name="instara_sn_hint">Code du capteur</string>
+    <string name="instara_sn_invalid">Saisissez le code à 8 caractères imprimé sur le capteur</string>
+    <string name="instara_activation_time">Heure d\'activation du capteur (facultatif)</string>
+    <string name="instara_connecting">En attente du capteur</string>
+    <string name="instara_saved">Capteur enregistré — Glucy continuera à essayer de se connecter</string>
 </resources>
