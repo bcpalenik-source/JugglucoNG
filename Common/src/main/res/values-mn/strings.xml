@@ -3955,4 +3955,10 @@ OK дарснаар энэ утсан дээр холболт үүсч, өөр A
     <string name="glucifer_journal_clear_title">Home Assistant-ын тэмдэглэлийг цэвэрлэх үү?</string>
     <string name="glucifer_journal_clear_body">Тэмдэглэлийн синхрончлолыг зогсоож, дараагийн амжилттай холболтын дараа Home Assistant дахь бичлэгүүдийг устгана. Glucy дахь бичлэгүүд хэвээр үлдэнэ.</string>
     <string name="glucifer_journal_clear_action">Цэвэрлэж, синхрончлолыг зогсоох</string>
+    <string name="instara_sensor_desc">Мэдрэгч дээр хэвлэгдсэн 8 тэмдэгттэй кодыг оруулна уу</string>
+    <string name="instara_sn_hint">Мэдрэгчийн код</string>
+    <string name="instara_sn_invalid">Мэдрэгч дээр хэвлэгдсэн 8 тэмдэгттэй кодыг оруулна уу</string>
+    <string name="instara_activation_time">Мэдрэгчийг идэвхжүүлсэн цаг (сонголтоор)</string>
+    <string name="instara_connecting">Мэдрэгчийг хүлээж байна</string>
+    <string name="instara_saved">Мэдрэгч хадгалагдлаа — Glucy холбогдохыг оролдох болно</string>
 </resources>
