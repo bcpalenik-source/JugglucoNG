@@ -55,10 +55,14 @@ class ManagedSensorCloneOwnershipTests {
 
     @Test
     fun localOwnershipSeamClearsTheCloneFlag() {
-        val callback = flattened("Common/src/main/java/tk/glucodata/SuperGattCallback.java")
-        val seam = callback.substring(
-            callback.indexOf("protected final void markLocalReadingAccepted"),
-        ).substringBefore("}")
+        val callback = source("Common/src/main/java/tk/glucodata/SuperGattCallback.java")
+        val start = callback.indexOf("protected final void markLocalReadingAccepted(")
+        assertTrue("local ownership seam must still exist", start >= 0)
+        // Match the Java member's closing brace, not the first nested guard's
+        // brace. Flatten only after isolating the complete method.
+        val end = callback.indexOf("\n    }", start)
+        assertTrue("local ownership seam must have a method-closing brace", end > start)
+        val seam = callback.substring(start, end).replace(Regex("\\s+"), " ")
 
         assertTrue(
             "markLocalReadingAccepted must clear the Clone flag for the sensor it accepted",
@@ -68,6 +72,10 @@ class ManagedSensorCloneOwnershipTests {
             "a Clone import publishes through this callback too, so only a GATT this " +
                 "process connected may claim local ownership",
             seam.contains("if (hasLocallyConnectedGatt())"),
+        )
+        assertTrue(
+            "the Clone flag must only be cleared inside that local GATT guard",
+            seam.contains("if (hasLocallyConnectedGatt()) { CloneSensorRegistry.markLocalSensor(SerialNumber); }"),
         )
     }
 
@@ -162,7 +170,11 @@ class ManagedSensorCloneOwnershipTests {
         assertFalse("reconcile must not finish native records", reconcile.contains("finishfromSensorptr"))
         assertFalse("reconcile must not retire callbacks", reconcile.contains("retireCloneSensor"))
         assertFalse("reconcile must not rewrite the registry", reconcile.contains("putString(KEY_SENSOR_IDS"))
-        // The one thing it still does: adopt the first Clone sensor when none is selected.
-        assertTrue(reconcile.contains("if (primaryIsClone) return"))
+        assertFalse(
+            "reconcile must not steal primary from non-Clone sensors",
+            reconcile.contains("if (primaryIsClone) return"),
+        )
+        // Delegates to blank-only adoption so an existing primary (Nightscout, local BLE, or Clone) stands.
+        assertTrue(reconcile.contains("ClonePrimarySelectionPolicy.reconcile("))
     }
 }

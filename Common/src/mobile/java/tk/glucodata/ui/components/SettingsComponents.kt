@@ -14,6 +14,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -132,6 +140,7 @@ fun DisclosingSwitchCard(
     iconTint: Color? = null,
     enabled: Boolean = true,
     searchAnchor: String? = null,
+    contentSpacing: Dp = 16.dp,
     content: @Composable () -> Unit,
 ) {
     val tint = iconTint ?: MaterialTheme.colorScheme.primary
@@ -144,11 +153,11 @@ fun DisclosingSwitchCard(
             AdaptiveTrailingRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = enabled) { onCheckedChange(!checked) }
+                    .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
                     .heightIn(min = 72.dp)
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 trailingContent = {
-                    StyledSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+                    StyledSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
                 }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,13 +188,46 @@ fun DisclosingSwitchCard(
                     )
                     Column(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(contentSpacing)
                     ) {
                         content()
                     }
                 }
             }
         }
+    }
+}
+
+/** A category or status heading on the page, above the entire group of cards. */
+@Composable
+internal fun IconSectionHeader(
+    title: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    searchAnchor: String? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .settingsSearchAnchor(searchAnchor, RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = color,
+            // Keep the list's leading slot while letting the heading carry the emphasis.
+            modifier = Modifier.size(24.dp).padding(2.dp)
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = color,
+        )
     }
 }
 
@@ -384,7 +426,8 @@ fun SettingsNavSwitchItem(
             StyledSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
-                enabled = switchEnabled
+                enabled = switchEnabled,
+                modifier = Modifier.semantics { contentDescription = title }
             )
         }
     )
@@ -416,7 +459,11 @@ fun SettingsSwitchItem(
         } else {
             null
         },
-        modifier = modifier,
+        // The entire Surface owns the click. Its passive thumb has no semantics of its own.
+        modifier = modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        },
         subtitleStyle = subtitleStyle,
         searchAnchor = searchAnchor,
         containerColor = containerColor,
@@ -475,13 +522,13 @@ fun MasterSwitchCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 84.dp)
-                .clickable(enabled = enabled) { onCheckedChange(!checked) }
+                .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             trailingContent = {
                 StyledSwitch(
                     checked = checked,
                     enabled = enabled,
-                    onCheckedChange = onCheckedChange
+                    onCheckedChange = null
                 )
             }
         ) {

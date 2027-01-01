@@ -1,3 +1,4 @@
+#include "wearclonesource.hpp"
 /*      This file is part of Juggluco, an Android app to receive and display         */
 /*      glucose values from Freestyle Libre 2 and 3 sensors.                         */
 /*                                                                                   */
@@ -844,10 +845,11 @@ int updateone::update() {
     crypt_t *pass=getcrypt();
 
     bool sendsensors=(sendstream||sendscans) ;
+    const bool wearCloneSource = isWearCloneSourceHost(backup->getHosts()[allindex]);
     int ret =0;
     LOGGER("updateone::update starttime=%d\n",starttime);
 #ifdef WEAROS
-    if(blueWatch) {
+    if(blueWatch && !wearCloneSource) {
         if(!connect->sendBlueWatch(pass,sendstream,sendnums)) 
             return 0;
          backup->getupdatedata()->allhosts[allindex].receivefrom=3;
@@ -855,7 +857,7 @@ int updateone::update() {
         }
 #endif
     if(starttime) {
-        if(sendnums) {
+        if(sendnums && !wearCloneSource) {
             if(nums[0].lastlastpos==0&&nums[1].lastlastpos==0) {
                 LOGAR("sendnums==true 2*lastlastpos==0");
                 if(starttime==1)  {
@@ -883,7 +885,7 @@ int updateone::update() {
             LOGAR("sendnums==false");
             }
 
-        if(starttime!=1)  {
+        if(starttime!=1 && !wearCloneSource)  {
             if(sendsensors) {
                 if( !sensors->setbackuptime(pass, connect,ind,starttime,starttimeindex))  {
                     LOGAR("updateone::update failed");
@@ -899,12 +901,12 @@ int updateone::update() {
         ret=1;
        }
 
-    int subdid=updatenums();
+    int subdid=updatenumsOnly();
     if(!subdid)
         return 0;
     ret|=subdid;
     if(sendsensors) {
-        subdid=sensors->update(pass,connect,ind,startsensors,firstsensor,sendstream,sendscans,restore,resetdevices);
+        subdid=sensors->update(pass,connect,ind,startsensors,firstsensor,sendstream,sendscans,restore,resetdevices,wearCloneSource);
         if(subdid&4) {
             resetdevices=true;
             subdid&=3;
@@ -913,11 +915,17 @@ int updateone::update() {
             return 0; 
         ret|=subdid;
         }
+    if(sendnums && !wearCloneSource) {
+        subdid=sendCalibrate();
+        if(!subdid)
+            return 0;
+        ret|=subdid;
+        }
     const auto update= settings->getupdate();
     static bool init=true;
     if(update>updatesettings||init) {
         init=false;
-        if(sendnums) {
+        if(sendnums && !wearCloneSource) {
             std::vector<subdata> vect;
             vect.reserve(3);
             bool nochangenum =true;
@@ -933,6 +941,7 @@ int updateone::update() {
         ret=1;
         }
     updatesettings=update;
+    if (!wearCloneSource) {
     if(int iobret=updateiob()) {
         ret|=iobret;
         }
@@ -948,6 +957,7 @@ int updateone::update() {
         }
     else
         return 0;
+    }
 #ifndef WEAROS
     if(int numret=numbertypes())
         ret|=numret;
@@ -970,12 +980,9 @@ int updateone::update() {
     
 extern int  updatenums(crypt_t *,Connect *,struct changednums *nums,int);
 
-int     updateone::updatenums() {
-    if(!sendnums)
+int     updateone::updatenumsOnly() {
+    if(!sendnums || isWearCloneSourceHost(backup->getHosts()[allindex]))
         return 2;
-    if(starttime) {
-        return update();
-        }
     Connect *connect=getConnect();
     if(!connect || !connect->isConnectedSender())
         return 0;
@@ -990,10 +997,22 @@ int     updateone::updatenums() {
             }
         sendjugglucoid=true;
         }
-    if(int did= ::updatenums(getcrypt(),connect,nums,ind))  {
-        return sendCalibrate()|did;
+    return ::updatenums(getcrypt(),connect,nums,ind);
+    }
+
+int     updateone::updatenums() {
+    if(!sendnums || isWearCloneSourceHost(backup->getHosts()[allindex]))
+        return 2;
+    if(starttime) {
+        return update();
         }
-    return 0; 
+    const int did = updatenumsOnly();
+    if(!did)
+        return 0;
+    const int caldid = sendCalibrate();
+    if(!caldid)
+        return 0;
+    return caldid|did;
     }
 
 int  updateone::updatestreamu() {
@@ -1005,7 +1024,7 @@ int  updateone::updatestreamu() {
     Connect *connect=getConnect();
     if(!connect || !connect->isConnectedSender())
         return 0;
-    return sensors->updatestreams(getcrypt(),connect,ind,firstsensor,sendscans?2:1);
+    return sensors->updatestreams(getcrypt(),connect,ind,firstsensor,sendscans?2:1, isWearCloneSourceHost(backup->getHosts()[allindex]));
      } 
 int updateone::updatescansu() {
     if(!sendscans)
@@ -1016,7 +1035,7 @@ int updateone::updatescansu() {
     Connect *connect=getConnect();
     if(!connect || !connect->isConnectedSender())
         return 0;
-    return sensors->updatescanss(getcrypt(),connect,ind,firstsensor,sendstream);
+    return sensors->updatescanss(getcrypt(),connect,ind,firstsensor,sendstream, isWearCloneSourceHost(backup->getHosts()[allindex]));
      } 
 /* updateBeforeSwitch is an Air-sensor-specific feature not ported here */
 void wakeupall(){

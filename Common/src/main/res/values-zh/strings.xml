@@ -1,7 +1,7 @@
 <resources>
     <string name="language">zh</string>
     <string name="languagename">语言</string>
-    <string name="app_name">JugglucoNG</string>
+
 
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
@@ -215,7 +215,7 @@
  <string name="heartrate">心率</string>
  <string name="xdripbroadcast">xDrip 广播</string>
  <string name="sensorpermission">需要传感器权限才能显示心率</string>
- <string name="sensorpermissionmessage">显示心率需要传感器权限，请在系统设置 → 应用 → 权限 → JugglucoNG 中开启</string>
+ <string name="sensorpermissionmessage">显示心率需要传感器权限，请在系统设置 → 应用 → 权限 → Glucy 中开启</string>
  <string name="floatglucose">悬浮窗设置</string>
  <string name="floatglucoseshort">@string/floatglucose</string>
 
@@ -234,7 +234,7 @@
 
  <string name="finish">终止</string>
  <string name="finishsensormessage">停止使用此传感器进行蓝牙传输？</string>
- 
+
  <string name="email">电子邮件：</string>
  <string name="getaccountid">获取帐户 ID</string>
 
@@ -331,7 +331,7 @@
 <string name="resendwarning">所有数据将再次发送，这需要时间，并且可能对 Libreview 和 Kerfstok 产生影响</string>
 <string name="parseip">解析IP错误</string>
 <string name="toomanyhosts">超过最大主机数</string>
-<string name="senthosts">Juggluco最多发送到6个主机</string>
+<string name="senthosts">Glucy最多发送到6个主机</string>
    <string name="clampnow">固定当前时刻</string>
     <string name="sendfrom">"发送自:"</string>
  <string name="changestartbutton">选择数据发送</string>
@@ -365,7 +365,6 @@
     <string name="sensor_reading_age_minutes">%1$d分</string>
     <string name="select_unit">选择单位</string>
     <string name="select_theme">选择主题</string>
-    <string name="select_language">选择语言</string>
     <string name="system_default">系统默认</string>
 
     <!-- Debug Settings Strings -->
@@ -415,14 +414,14 @@
     <string name="amounts">数量</string>
     <string name="scans">扫描</string>
     <string name="stream">流</string>
-    
+
     <string name="exchanges">发送/接收</string>
     <string name="duration_days">天</string>
     <string name="sensor_state">状态</string>
 
     <!-- Newly Extracted Strings -->
     <string name="import_history">导入历史记录</string>
-    <string name="import_history_desc">从 JugglucoNG 导出文件或 CSV 文件导入血糖数据</string>
+    <string name="import_history_desc">从 Glucy 导出文件或 CSV 文件导入血糖数据</string>
     <string name="continue_without_sensor">不使用传感器继续</string>
     <string name="continue_without_sensor_desc">在日志中记录胰岛素、食物和指尖血糖</string>
     <string name="get_started_desc">首先添加您的传感器</string>
@@ -435,6 +434,8 @@
     <string name="batch_code_label">批次代码 (10)</string>
     <string name="batch_code_supporting">标签上的第一个代码 (8-16 字符)，例如 %1$s</string>
     <string name="serial_number_label">序列号</string>
+    <string name="field_example">例如 %1$s</string>
+    <string name="field_read_only">只读</string>
     <string name="serial_number_supporting">第二个代码 (10-20 字符)，例如 %1$s</string>
     <string name="confirm">确认</string>
     <string name="enter_transmitter_code">输入发射器代码</string>
@@ -442,10 +443,10 @@
     <string name="transmitter_id_label">发射器 ID</string>
     <string name="transmitter_id_supporting">发射器标签上的 8-12 个字符</string>
     <string name="scan_sensor_title">扫描二维码</string>
-    <string name="scan_sensor_instruction">扫描 Sibionics 传感器包装盒上的二维码。</string>
-    <string name="scan_sensor_instruction_sibionics2">扫描 Sibionics 2 发射器上的连接码，或在下方通过蓝牙选择发射器。</string>
-    <string name="scan_sensor_instruction_gs1procn">扫描 GS1 Pro 标签码，或从下方蓝牙列表选择传感器。</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3（中国版）通过蓝牙配对。请让传感器靠近手机，并在下方列表中选择它。</string>
+    <string name="scan_sensor_instruction">扫描传感器包装上的二维码</string>
+    <string name="scan_sensor_instruction_sibionics2">扫描 Sibionics 2 发射器上的连接码，或在下方通过蓝牙选择发射器</string>
+    <string name="scan_sensor_instruction_gs1procn">扫描 GS1 Pro 包装上的二维码以激活新传感器\n蓝牙和手动输入仅适用于已激活的传感器</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3（中国版）通过蓝牙配对——请让传感器靠近手机，并在下方列表中选择它</string>
     <string name="scan_qr_button">扫描二维码</string>
     <string name="select_gallery_button">从图库选择</string>
     <string name="skip_fake_sensor">跳过 (使用模拟传感器)</string>
@@ -473,9 +474,9 @@
     <string name="export_history_title">导出历史记录</string>
     <string name="export_history_sub">将读数保存到 CSV 或文本文件</string>
     <string name="import_history_title">导入历史记录</string>
-    <string name="import_history_sub">从 JugglucoNG 导出文件或 CSV 文件恢复血糖读数</string>
+    <string name="import_history_sub">从 Glucy 导出文件或 CSV 文件恢复血糖读数</string>
     <string name="import_no_glucose">此文件中没有血糖数据</string>
-    <string name="import_unsupported_file">不支持此文件。请选择 JugglucoNG 导出文件或血糖历史 CSV 文件。</string>
+    <string name="import_unsupported_file">不支持此文件。请选择 Glucy 导出文件或血糖历史 CSV 文件。</string>
     <string name="delete_reading_title">删除读数？</string>
     <string name="delete_reading_confirmation">从本地历史记录中删除这条血糖读数。</string>
     <string name="alert_sound">警报声音</string>
@@ -492,8 +493,10 @@
     <string name="data_smoothing_window_title">平滑窗口</string>
     <string name="data_smoothing_graph_only_title">仅图表</string>
     <string name="data_smoothing_exchange_only_title">仅发送的读数</string>
-    <string name="data_smoothing_causal_title">当前值的卡尔曼滤波</string>
-    <string name="data_smoothing_causal_desc">仅根据之前的读数估算最新读数，之后不会再变动。图表和 Nightscout 仍使用平滑窗口</string>
+    <string name="data_smoothing_causal_title">卡尔曼滤波</string>
+    <string name="data_smoothing_causal_desc">根据之前的读数平滑每个新读数</string>
+    <string name="data_smoothing_method">平滑方法</string>
+    <string name="data_smoothing_average">移动平均</string>
     <string name="data_smoothing_collapse_title">减少读数</string>
     <string name="data_smoothing_collapse_summary_format">每 %1$d 分钟</string>
     <string name="preview_window_title">预览窗口</string>
@@ -547,7 +550,7 @@
     <string name="scheduled_backup_acknowledge">确认并将最新备份用作基准</string>
     <string name="backup_integrity_channel">备份完整性警告</string>
     <string name="backup_integrity_channel_desc">自动备份可能包含明显更少的数据时发出严重警告</string>
-    <string name="backup_integrity_notification_title">请检查 JugglucoNG 备份</string>
+    <string name="backup_integrity_notification_title">请检查 Glucy 备份</string>
     <string name="backup_integrity_notification_text">最新备份意外变小。旧备份已保留。请打开备份设置进行检查。</string>
     <string name="export_everything">全部</string>
     <string name="export_history_data_desc">血糖历史记录、日志条目和胰岛素预设</string>
@@ -563,7 +566,7 @@
     <string name="import_data">导入历史记录</string>
     <string name="import_data_desc">加载备份或 Libreview 文件</string>
     <string name="import_data_settings">导入数据/设置</string>
-    <string name="import_data_settings_desc">恢复历史 CSV 或 JugglucoNG 导出文件</string>
+    <string name="import_data_settings_desc">恢复历史 CSV 或 Glucy 导出文件</string>
     <string name="settings_import_confirm_title">导入设置？</string>
     <string name="settings_import_confirm_message">这会替换应用设置、凭据、设备密钥和镜像配置，然后重启应用。</string>
     <string name="settings_import_successful">设置已导入。正在重启…</string>
@@ -685,6 +688,7 @@
     <string name="time_range_summary">%1$s - %2$s</string>
     <string name="volume_vibration_profile">音量/振动配置</string>
     <string name="ICE">ICE</string>
+    <string name="glucy_former_name">原名 JugglucoNG</string>
     <string name="about_text">GPL-3.0 • 基于 Juggluco 分支开发</string>
     <string name="accuchek_scan_instruction">扫描 Accu-Chek SmartGuide 传感器上的数据矩阵</string>
     <string name="accuchek_setup_title">Accu-Chek 设置</string>
@@ -823,8 +827,10 @@
     <string name="libre_setup_done">完成</string>
     <string name="libre_setup_libreview_note_title">Libre 3 + LibreView</string>
     <string name="libre_setup_advanced_options_desc">在配对前调整 Libre 3 的实验性扫描行为。</string>
+    <string name="libre2_global_nfc">后台 NFC 扫描</string>
+    <string name="libre2_global_nfc_desc">无需打开应用即可扫描 Libre 2</string>
     <string name="libre3_nfc_command_title">Libre 3 NFC 命令</string>
-    <string name="libre3_nfc_command_desc">选择 Juggluco 在 Libre 3 NFC 扫描期间发送的命令</string>
+    <string name="libre3_nfc_command_desc">选择 Glucy 在 Libre 3 NFC 扫描期间发送的命令</string>
     <string name="libre3_nfc_command_auto">自动</string>
     <string name="libre3_nfc_command_auto_desc">使用 Juggluco 默认的 Libre 3 扫描行为</string>
     <string name="libre3_nfc_command_activate">A0 激活</string>
@@ -846,6 +852,8 @@
     <string name="libreview_active_desc">启用 LibreView 上传</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">显示当前血糖</string>
+    <string name="libreview_current_desc">新读数可触发上传。</string>
+    <string name="libreview_current_history">无论开关是否开启，都会上传历史记录。</string>
     <string name="libreview_desc">与 Abbott LibreView 同步</string>
     <string name="libreview_email">电子邮件</string>
     <string name="libreview_get_account_id">获取账户ID</string>
@@ -1019,7 +1027,7 @@
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">背景不透明度</string>
-    <string name="calibrate_sensor_desc">输入以 %1$s 为单位的指尖血糖值以校准传感器</string>
+    <string name="calibrate_sensor_desc">输入指尖血糖值</string>
     <string name="calibrate_sensor_timing_note">进餐或使用胰岛素后 2 小时内避免校准。</string>
     <string name="calibration_with_mode">校准 (%1$s)</string>
     <string name="calibration_model_table_action">打开校准数据</string>
@@ -1084,7 +1092,6 @@
     <string name="disabled_calibrations_count">禁用校准：%1$d</string>
     <string name="disabled_count">已禁用：%1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">结束： %1$s</string>
     <string name="export_failed_with_error">导出失败：%1$s</string>
     <string name="gap_width_label">间隙宽度</string>
     <string name="glucose_with_unit">血糖（%1$s）</string>
@@ -1094,7 +1101,6 @@
     <string name="mirror_error_with_code">镜像错误 (%1$d)</string>
     <string name="new_calibration_with_mode">新校准 (%1$s)</string>
     <string name="selected_count">已选择 (%1$d)</string>
-    <string name="start_time_with_value">开始： %1$s</string>
     <string name="vertical_offset_dp">垂直偏移：%1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1179,8 +1185,6 @@
     <string name="size_label">尺寸</string>
     <string name="sp_value">%1$d sp</string>
     <string name="font_weight_label">字体粗细</string>
-    <string name="regular">常规</string>
-    <string name="medium">中等</string>
     <string name="DeviceList">设备列表</string>
     <string name="GlucoseMeter">血糖仪</string>
     <string name="GlucoseMeterList">血糖仪清单</string>
@@ -1190,14 +1194,12 @@
     <string name="Nightscouthelp">夜巡帮助</string>
     <string name="about">关于</string>
     <string name="active_positions_randomized">活跃职位（随机）</string>
-    <string name="active_time_range">活跃时间范围</string>
     <string name="add_custom_sound">添加自定义声音</string>
     <string name="addconnection">添加连接</string>
     <string name="adjust_sensor_readings">调整传感器读数</string>
     <string name="advancedAlarmshelp">高级警报帮助</string>
     <string name="aidex_probe_scanning">正在扫描 AiDex 设备…</string>
     <string name="alarmhelp">报警帮助</string>
-    <string name="alert_name_example">例如黎明现象</string>
     <string name="all_calibrations_cleared">所有校准均已清除</string>
     <string name="anchor">锚</string>
     <string name="api_secret_label">API秘密</string>
@@ -1249,7 +1251,6 @@
     <string name="disturbhelp">打扰帮助</string>
     <string name="dynamic_island_desc">停靠到相机切口</string>
     <string name="dynamic_island_mode">动态孤岛模式</string>
-    <string name="edit_alert">编辑提醒</string>
     <string name="edit_calibration_title">编辑校准</string>
     <string name="edit_connection">编辑连接</string>
     <string name="enable_bluetooth_first">首先启用蓝牙</string>
@@ -1303,7 +1304,6 @@
     <string name="model">型号</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">附近的许可</string>
-    <string name="new_custom_alert">新的自定义警报</string>
     <string name="newamount">新量</string>
     <string name="newlabelhelp">新标签帮助</string>
     <string name="nightnumhelp">Nightnum 帮助</string>
@@ -1390,7 +1390,6 @@
     <string name="test_alert">测试警报</string>
     <string name="text_alignment">文本对齐</string>
     <string name="this_action_can_be_undone">此操作可以撤消。</string>
-    <string name="threshold_mgdl">阈值（毫克/分升）</string>
     <string name="typography">字体与排版</string>
     <string name="unable_to_open_destination_file">无法打开目标文件</string>
     <string name="unable_to_open_source_file">无法打开源文件</string>
@@ -1472,6 +1471,8 @@
     <string name="calibration_from_journal_title">用血糖记录校准</string>
     <string name="calibration_from_journal_subtitle">日志中的血糖记录，无论来自血糖仪还是手动输入，都会作为校准点。</string>
     <string name="calibration_from_journal_badge">来自日志</string>
+    <string name="calibration_auto_meter_title">从已连接的血糖仪自动校准</string>
+    <string name="calibration_auto_meter_subtitle">已连接血糖仪的读数会自动校准，但仅在血糖稳定且接近传感器值时。否则它只保留在日志中。开启此项会关闭“用血糖记录校准”。</string>
     <string name="sibionics_ble_probe_title">附近的 Sibionics BLE（FF30）</string>
     <string name="sibionics_ble_probe_desc">如果传感器出现在这里，说明蓝牙正常。完整配置仍建议扫描二维码。</string>
     <string name="sibionics_ble_probe_empty">暂未发现 FF30 Sibionics 设备。</string>
@@ -1486,11 +1487,13 @@
     <string name="wear_transport_gms_unavailable">Google Play 服务不可用，Wear OS 传输已停用。</string>
     <string name="wear_transport_reinit_desc">强制重新搜索手表并触发网络同步</string>
     <string name="wear_watch_app_missing">手表应用未安装</string>
-    <string name="wear_watch_app_missing_hint">在这块手表上安装 Juggluco，然后点按刷新。</string>
+    <string name="wear_watch_app_missing_hint">在这块手表上安装 Glucy，然后点按刷新。</string>
     <string name="wear_auto_sensor_switch">自动切换传感器</string>
     <string name="wear_auto_sensor_switch_on_desc">手机和手表会自行交接传感器，哪台设备在范围内就由哪台读取。</string>
     <string name="wear_auto_sensor_switch_off_desc">只有你选择的设备读取传感器。</string>
     <string name="wear_direct_sensor_on_watch">手表直接连接传感器</string>
+    <string name="wear_sensor_setup_rejected">无法准备传感器 %1$s。请确认已在手表上设置该传感器，然后重试。</string>
+    <string name="wear_medtrum_setup_rejected">无法准备 Medtrum %1$s。手表只能保存一个 Medtrum 配置。如果不再使用旧发射器，请在手表的传感器列表中长按它并选择忘记。它的读数也会从手表中删除。然后重试。</string>
     <string name="wear_direct_sensor_watch_desc">手表搜索传感器，并在接受第一个读数后接管蓝牙。</string>
     <string name="wear_direct_sensor_phone_desc">伴侣模式：手机扫描并发送读数。</string>
     <string name="wear_claim_state_phone_owns">手机持有传感器</string>
@@ -1562,7 +1565,7 @@
     <string name="insight_unstable_days">频繁不稳定日</string>
     <string name="insight_unstable_days_desc">在此时间窗口中，有 %1$d 天的达标时间低于 50%%。</string>
     <string name="mq_fetch_calibration_on_add">添加时恢复厂商会话</string>
-    <string name="mq_fetch_calibration_on_add_desc">如果有可用的二维码或已保存的 Glutec 凭据，Juggluco 会在设置期间尝试恢复 MQ 会话状态。</string>
+    <string name="mq_fetch_calibration_on_add_desc">如果有可用的二维码或已保存的 Glutec 凭据，Glucy 会在设置期间尝试恢复 MQ 会话状态。</string>
     <string name="mq_bootstrap_button">恢复厂商会话</string>
     <string name="mq_bootstrap_dialog_title">恢复厂商会话</string>
     <string name="mq_bootstrap_dialog_desc">通过 Glutec 恢复厂商会话状态。如有需要，请在此输入传感器二维码；账号、同步和 API 设置位于 MQ / Glutec 账号中。</string>
@@ -1595,9 +1598,9 @@
     <string name="mq_account_session_valid">会话有效</string>
     <string name="mq_account_session_invalid">会话无效</string>
     <string name="mq_manual_calibration_title">手动校准</string>
-    <string name="mq_manual_calibration_desc">仅在 Juggluco 本地生效。输入一个 %1$s 单位的指尖血糖值。需要最近的 MQ 实时数据包。</string>
+    <string name="mq_manual_calibration_desc">校准仅在 Glucy 中生效。请输入指尖血糖值。需要最近的 MQ 实时读数</string>
     <string name="mq_follower_title">Glutec 关注</string>
-    <string name="mq_follower_desc">通过厂商云端关注另一个 Glutec 账户。启用后，Juggluco 会创建一个只读的关注传感器。</string>
+    <string name="mq_follower_desc">通过厂商云端关注另一个 Glutec 账户。启用后，Glucy 会创建一个只读的关注传感器。</string>
     <string name="mq_follower_account_label">要关注的账户</string>
     <string name="mq_follower_account_desc">输入要关注的 Glutec 电话号码或账户。</string>
     <string name="mq_follower_enabled_summary">关注已开启</string>
@@ -1631,6 +1634,7 @@
     <string name="mq_friend_request_rejected_message">共享请求已拒绝。</string>
     <string name="mq_friend_request_remark_format">留言：%1$s</string>
     <string name="journal_title">日志</string>
+    <string name="wear_journal_on_chart">图表上的日志</string>
     <string name="journal_gate_desc">启用仪表板式日志，支持图表标记、快捷操作和胰岛素作用区间</string>
     <string name="predictive_simulation_title">预测模拟</string>
     <string name="predictive_simulation_summary">结合趋势、日志碳水、胰岛素曲线和活动预测血糖</string>
@@ -1747,8 +1751,12 @@
     <string name="journal_show_tab_desc">将日志加入底部导航</string>
     <string name="journal_type_temp_basal">临时基础率</string>
     <string name="journal_dashboard_types_title">在主屏幕上显示</string>
-    <string name="journal_dashboard_types_desc">隐藏的记录只会从主图表和读数列表中消失，仍会计入 IOB、COB、预测和剂量提示。</string>
-    <string name="journal_entry_types_order_desc">+ 菜单和图表的添加菜单按此顺序列出。拖动手柄即可移动。</string>
+    <string name="journal_hide_markers">隐藏标记</string>
+    <string name="journal_show_markers">显示标记</string>
+    <string name="journal_chart_shortcut">标记快捷开关</string>
+    <string name="journal_chart_shortcut_desc">在图表菜单中添加显示或隐藏标记的选项</string>
+    <string name="journal_dashboard_types_desc">这些开关仅影响图表和读数列表。隐藏的记录仍参与计算。</string>
+    <string name="journal_entry_types_order_desc">拖动可同时调整两个添加菜单的顺序。</string>
     <string name="journal_import_health_activity_desc">将锻炼和步数添加到日志</string>
     <string name="journal_section_main_screen">主屏幕</string>
     <string name="journal_section_dosing">剂量</string>
@@ -1837,27 +1845,17 @@
     <string name="alignment_center">居中</string>
     <string name="alignment_right">右对齐</string>
     <string name="cgm_readiness_title">系统检查</string>
-    <string name="cgm_readiness_dashboard_title">CGM 设置需要处理</string>
-    <string name="cgm_readiness_settings_desc">检查蓝牙、闹钟、电池、通知和后台运行</string>
-    <string name="cgm_readiness_ready_title">系统已就绪</string>
-    <string name="cgm_readiness_attention_title">需要注意</string>
-    <string name="cgm_readiness_ready_body">蓝牙、闹钟、通知和后台设置看起来已就绪。</string>
-    <string name="cgm_readiness_attention_body">在 CGM 传输完全可靠之前，有 %1$d 项设置需要处理。</string>
-    <string name="cgm_readiness_summary_body">%1$d 项可能影响传感器传输、警报或后台更新。</string>
-    <string name="cgm_readiness_setup_title">传感器设置前</string>
-    <string name="cgm_readiness_setup_body">%1$d 项可能阻止配对、传输、警报或后台更新。继续前请检查就绪状态。</string>
-    <string name="cgm_readiness_critical_count">%1$d 项关键</string>
-    <string name="cgm_readiness_warning_count">%1$d 项警告</string>
-    <string name="cgm_readiness_attention_count">%1$d 项检查</string>
+    <string name="cgm_readiness_settings_desc">权限和后台活动</string>
     <string name="cgm_readiness_status_ready">就绪</string>
     <string name="cgm_readiness_status_critical">关键</string>
     <string name="cgm_readiness_status_warning">警告</string>
     <string name="cgm_readiness_status_recommended">建议</string>
-    <string name="cgm_readiness_status_manual">手动</string>
     <string name="cgm_readiness_dismiss_action">忽略</string>
     <string name="cgm_readiness_review_action">检查</string>
-    <string name="cgm_readiness_fix_action">修复</string>
+    <string name="cgm_readiness_review_count">检查（%1$d）</string>
     <string name="cgm_readiness_allow_action">允许</string>
+    <string name="cgm_readiness_notification_permission_title">通知权限</string>
+    <string name="cgm_readiness_overlay_not_needed_detail">未开启血糖悬浮窗，无需授权</string>
     <string name="cgm_readiness_enable_bluetooth_action">打开蓝牙</string>
     <string name="cgm_readiness_open_location_action">打开位置信息</string>
     <string name="cgm_readiness_open_notifications_action">打开通知</string>
@@ -1869,48 +1867,36 @@
     <string name="cgm_readiness_open_data_saver_action">打开流量节省</string>
     <string name="cgm_readiness_open_nfc_action">打开 NFC 设置</string>
     <string name="cgm_readiness_settings_unavailable">此设备上没有可用的 Android 设置页面。</string>
-    <string name="cgm_readiness_bluetooth_title">蓝牙无线电</string>
-    <string name="cgm_readiness_bluetooth_ready_detail">蓝牙已打开，可用于 CGM 数据流。</string>
-    <string name="cgm_readiness_bluetooth_detail">打开蓝牙，以便 Libre、Dexcom、Sibionics、AiDex、iCan、MQ 和其他 BLE 传感器连接。</string>
+    <string name="cgm_readiness_bluetooth_off">蓝牙关闭</string>
+    <string name="cgm_readiness_bluetooth_detail">蓝牙关闭时，蓝牙传感器无法连接</string>
     <string name="cgm_readiness_nearby_title">附近设备权限</string>
-    <string name="cgm_readiness_nearby_ready_detail">已允许附近设备访问，可用于 BLE 扫描和连接。</string>
-    <string name="cgm_readiness_nearby_detail">允许附近设备，让 Android 可以扫描并连接蓝牙 CGM 发射器。</string>
+    <string name="cgm_readiness_nearby_detail">请允许访问附近的设备以连接传感器</string>
     <string name="cgm_readiness_location_permission_title">BLE 的位置权限</string>
-    <string name="cgm_readiness_location_permission_ready_detail">已允许旧版 BLE 扫描所需的位置权限。</string>
-    <string name="cgm_readiness_location_permission_detail">Android 6-11 要求应用在扫描 BLE 传感器前获得位置权限。</string>
+    <string name="cgm_readiness_location_permission_detail">Android 6-11 要求应用在扫描 BLE 传感器前获得位置权限</string>
     <string name="cgm_readiness_location_services_title">位置服务</string>
-    <string name="cgm_readiness_location_services_ready_detail">位置服务已打开，可用于旧版 BLE 扫描。</string>
-    <string name="cgm_readiness_location_services_detail">在 Android 6-11 上，系统位置关闭时 BLE 扫描可能失败。</string>
-    <string name="cgm_readiness_notification_permission_title">通知权限</string>
-    <string name="cgm_readiness_notification_permission_ready_detail">通知权限已允许。</string>
-    <string name="cgm_readiness_notification_permission_detail">允许通知，以便接收实时血糖、信号丢失和警报提醒。</string>
-    <string name="cgm_readiness_notifications_title">应用通知</string>
-    <string name="cgm_readiness_notifications_ready_detail">应用通知已启用。</string>
-    <string name="cgm_readiness_notifications_detail">启用应用通知，以显示持续血糖状态和警报。</string>
+    <string name="cgm_readiness_location_services_detail">在 Android 6-11 上，系统位置关闭时 BLE 扫描可能失败</string>
+    <string name="cgm_readiness_notifications_off">通知已关闭</string>
+    <string name="cgm_readiness_notification_permission_detail">你可能会错过血糖警报和信号丢失提醒</string>
+    <string name="cgm_readiness_notifications_title">通知</string>
     <string name="cgm_readiness_exact_alarm_title">精确闹钟</string>
-    <string name="cgm_readiness_exact_alarm_ready_detail">已允许精确闹钟调度。</string>
-    <string name="cgm_readiness_exact_alarm_detail">允许精确闹钟，用于可靠提醒、重连检查和时间关键警报。</string>
+    <string name="cgm_readiness_exact_alarm_detail">允许精确闹钟，用于可靠提醒、重连检查和时间关键警报</string>
+    <string name="cgm_readiness_alarm_over_apps_title">显示在其他应用上层</string>
+    <string name="cgm_readiness_alarm_over_apps_detail">没有此权限时，如果您正在使用其他应用，警报只会显示为通知</string>
     <string name="cgm_readiness_full_screen_title">全屏警报</string>
-    <string name="cgm_readiness_full_screen_ready_detail">警报可以唤醒锁定的屏幕。</string>
-    <string name="cgm_readiness_full_screen_detail">没有此权限，警报将无法唤醒锁定的屏幕，只会显示为通知。Android 可能会在每次应用更新时收回该权限，请在更新后检查。</string>
-    <string name="cgm_readiness_battery_title">电池不受限制</string>
-    <string name="cgm_readiness_battery_ready_detail">已为此应用关闭 Android 电池优化。</string>
-    <string name="cgm_readiness_battery_detail">关闭电池优化，避免后台 BLE、警报和网络同步被停止。</string>
+    <string name="cgm_readiness_full_screen_detail">没有此权限，警报将无法唤醒锁定的屏幕，只会显示为通知。Android 可能会在每次应用更新时收回该权限，请在更新后检查</string>
+    <string name="cgm_readiness_battery_restricted">电池用量受限</string>
+    <string name="cgm_readiness_battery_unrestricted">电池用量不受限</string>
+    <string name="cgm_readiness_battery_detail">Android 可能暂停接收读数和发送警报</string>
     <string name="cgm_readiness_dnd_title">勿扰模式权限</string>
-    <string name="cgm_readiness_dnd_ready_detail">已允许勿扰模式权限用于警报行为。</string>
-    <string name="cgm_readiness_dnd_detail">如希望紧急血糖警报穿透静音模式，请授予勿扰权限。</string>
+    <string name="cgm_readiness_dnd_detail">如希望紧急血糖警报穿透静音模式，请授予勿扰权限</string>
     <string name="cgm_readiness_overlay_title">血糖悬浮窗</string>
-    <string name="cgm_readiness_overlay_not_needed_detail">血糖悬浮窗已关闭，无需悬浮窗权限。</string>
-    <string name="cgm_readiness_overlay_ready_detail">已具备血糖悬浮窗所需的上层显示权限。</string>
-    <string name="cgm_readiness_overlay_detail">使用血糖悬浮窗前，请允许在其他应用上层显示。</string>
+    <string name="cgm_readiness_overlay_detail">使用血糖悬浮窗前，请允许在其他应用上层显示</string>
     <string name="cgm_readiness_data_saver_title">后台数据</string>
-    <string name="cgm_readiness_data_saver_ready_detail">流量节省未阻止后台网络使用。</string>
-    <string name="cgm_readiness_data_saver_detail">如果使用 Nightscout、镜像、手表、关注者同步或云服务，请允许后台数据。</string>
+    <string name="cgm_readiness_data_saver_detail">流量节省模式可能阻止共享和同步</string>
     <string name="cgm_readiness_nfc_title">Libre 扫描 NFC</string>
-    <string name="cgm_readiness_nfc_ready_detail">NFC 已打开，可用于 Libre 扫描。</string>
-    <string name="cgm_readiness_nfc_detail">如果用手机扫描或启动 Libre 传感器，请打开 NFC。</string>
-    <string name="cgm_readiness_manufacturer_title">厂商后台控制</string>
-    <string name="cgm_readiness_manufacturer_detail">检查厂商电池、自动启动、休眠和后台活动控制。Android 无法报告所有厂商特定限制。</string>
+    <string name="cgm_readiness_nfc_detail">如果用手机扫描或启动 Libre 传感器，请打开 NFC</string>
+    <string name="cgm_readiness_manufacturer_title">后台活动</string>
+    <string name="cgm_readiness_manufacturer_detail">若息屏后收不到读数，请检查电池和自启动设置</string>
     <string name="mirror_invalid_qr_data">无效的二维码数据</string>
     <string name="mirror_host_error_hostname_too_long">主机名太长</string>
     <string name="mirror_host_error_database_busy">数据库忙，请重试</string>
@@ -2032,6 +2018,26 @@
     <string name="haptic_profile_steady">稳定</string>
     <string name="haptic_profile_strong">强烈</string>
     <string name="haptic_profile_escalating">递增</string>
+    <string name="glucifer_delivery_failed">Glucifer HA 发送失败；等待重试</string>
+    <string name="glucifer_not_acknowledged">Glucifer HA 未确认数据；等待重试</string>
+    <string name="glucifer_qr_confirm">使用 %1$s 的接收器？</string>
+    <string name="glucifer_journal_help">创建、修改或删除胰岛素和碳水化合物条目时发送。关闭后，将在下次成功连接时清除 Home Assistant 中的日记。</string>
+    <string name="glucifer_journal_notes">包含备注和笔记条目</string>
+    <string name="glucifer_journal_failed">日记接收未确认</string>
+    <string name="glucifer_description">向 Home Assistant 发送所选数据</string>
+    <string name="glucifer_glucose_required">始终发送葡萄糖和测量时间。请在下方逐项选择其他数据和警报。</string>
+    <string name="glucifer_delta">葡萄糖变化（5 分钟）</string>
+    <string name="glucifer_rate">变化速率</string>
+    <string name="glucifer_raw">原始葡萄糖</string>
+    <string name="glucifer_auto">自动校准的葡萄糖</string>
+    <string name="glucifer_fallback_help">超过此时间没有成功发送实时更新时，检查数据变化。不会发送未变化的数据。</string>
+    <string name="glucifer_background_spacing_help">限制待发送后台数据的发送速度。不会触发定期更新。实时事件优先发送。</string>
+    <string name="glucifer_all_spacing_help">控制实时更新和后台请求之间的间隔。待发送的更新会等到此间隔结束。</string>
+    <string name="glucifer_all_spacing_title">所有请求之间的间隔</string>
+    <string name="glucifer_live_bypass_help">开启：新的血糖读数、日志更改和警报会及时发送，每秒最多一次。关闭：这些更新也遵守下方的请求间隔。</string>
+    <string name="glucifer_phone_battery">手机电量</string>
+    <string name="glucifer_sensor_id">传感器标识</string>
+    <string name="glucifer_sensor_generation">传感器代次</string>
     <string name="outbound_api_title">API 目标</string>
     <string name="outbound_api_desc">基于预设的聊天机器人、Webhook 和紧急短信发送</string>
     <string name="outbound_api_settings_title">API 目标</string>
@@ -2039,11 +2045,12 @@
     <string name="outbound_api_destinations">目标</string>
     <string name="outbound_api_add_destination">添加目标</string>
     <string name="outbound_api_no_destinations">未添加目标</string>
+    <string name="outbound_api_empty_hint">将血糖读数发送至机器人或 Webhook，或通过短信发送警报。</string>
     <string name="outbound_api_delete_destination_message">%1$s 将被移除。</string>
     <string name="outbound_api_destination_name">目标名称</string>
     <string name="outbound_api_preset_custom_json">自定义 Webhook</string>
     <string name="outbound_api_preset_telegram">Telegram 机器人</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK 私信</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · 精简 GV</string>
     <string name="outbound_api_preset_vk">VK 文本消息</string>
     <string name="outbound_api_provider">目标类型</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2059,35 +2066,24 @@
     <string name="outbound_api_headers">请求头</string>
     <string name="outbound_api_headers_placeholder">Authorization: Bearer token</string>
     <string name="outbound_api_message_template">消息模板</string>
-    <string name="outbound_api_template_desc">点按下方令牌即可插入。</string>
+    <string name="outbound_api_template_desc">点按下方令牌即可插入</string>
     <string name="outbound_api_insulin_tokens">胰岛素类型</string>
-    <string name="outbound_api_insulin_tokens_desc">每种启用的胰岛素类型都有对应的标记：上次剂量、时间、距今分钟数、剩余单位和今日总量。</string>
+    <string name="outbound_api_insulin_tokens_desc">每种启用的胰岛素类型都有对应的标记：上次剂量、时间、距今分钟数、剩余单位和今日总量</string>
     <string name="outbound_api_min_interval">最小间隔（分钟）</string>
-    <string name="outbound_api_min_interval_desc">0 会发送每个已接受的实时读数。</string>
-    <string name="outbound_api_trigger">触发条件</string>
-    <string name="outbound_api_change_trigger">更改</string>
-    <string name="outbound_api_trigger_always">每个已接受的读数</string>
-    <string name="outbound_api_trigger_always_desc">只使用重复和间隔限制。</string>
-    <string name="outbound_api_trigger_at_or_below">达到或低于低阈值</string>
-    <string name="outbound_api_trigger_at_or_below_desc">当血糖达到或低于低阈值时发送。</string>
-    <string name="outbound_api_trigger_at_or_above">达到或高于高阈值</string>
-    <string name="outbound_api_trigger_at_or_above_desc">当血糖达到或高于高阈值时发送。</string>
-    <string name="outbound_api_trigger_outside_range">超出低/高范围</string>
-    <string name="outbound_api_trigger_outside_range_desc">当血糖超出任一阈值时发送。</string>
-    <string name="outbound_api_trigger_low_threshold">低阈值（%1$s）</string>
-    <string name="outbound_api_trigger_high_threshold">高阈值（%1$s）</string>
-    <string name="outbound_api_trigger_summary_always">每个已接受的读数</string>
-    <string name="outbound_api_trigger_summary_low">达到或低于 %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_high">达到或高于 %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_range">达到或低于 %1$s，或达到或高于 %2$s %3$s</string>
+    <string name="outbound_api_min_interval_desc">输入 0 取消最短间隔限制</string>
+    <string name="outbound_api_trigger">发送条件</string>
+    <string name="outbound_api_trigger_summary_always">任意葡萄糖水平</string>
+    <string name="outbound_api_trigger_summary_low">达到或低于 %1$s</string>
+    <string name="outbound_api_trigger_summary_high">达到或高于 %1$s</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s 或 ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegram 气泡</string>
     <string name="outbound_api_bubble_refresh_title">就地刷新</string>
-    <string name="outbound_api_bubble_refresh_desc">在刷新窗口内编辑同一个气泡，而不是发布新消息。</string>
+    <string name="outbound_api_bubble_refresh_desc">在刷新窗口内编辑同一个气泡，而不是发布新消息</string>
     <string name="outbound_api_bubble_refresh_window">刷新窗口（分钟）</string>
     <string name="outbound_api_bubble_suppress_title">数值未变化时跳过</string>
-    <string name="outbound_api_bubble_suppress_desc">当最新读数与上次发送的数值相同时，不编辑气泡。</string>
+    <string name="outbound_api_bubble_suppress_desc">当最新读数与上次发送的数值相同时，不编辑气泡</string>
     <string name="outbound_api_bubble_stale_title">静默时显示错过读数消息</string>
-    <string name="outbound_api_bubble_stale_desc">如果新读数未及时到达，则发布过期或错过读数消息。</string>
+    <string name="outbound_api_bubble_stale_desc">如果新读数未及时到达，则发布过期或错过读数消息</string>
     <string name="outbound_api_bubble_stale_threshold">过期阈值（分钟）</string>
     <string name="outbound_api_bubble_missed_threshold">错过阈值（分钟）</string>
     <string name="outbound_api_decrease_value">减小数值</string>
@@ -2112,7 +2108,7 @@
     <string name="api_source_format_json">血糖 JSON</string>
     <string name="api_source_format_gluco_watch">VK 紧凑文本</string>
     <string name="api_source_poll_seconds">轮询间隔（秒）</string>
-    <string name="api_source_poll_seconds_desc">最少 30 秒。</string>
+    <string name="api_source_poll_seconds_desc">最少 30 秒</string>
     <string name="api_source_status_idle">API 源空闲</string>
     <string name="api_source_status_following">正在跟随 API 源</string>
     <string name="api_source_status_syncing">正在刷新 API 源</string>
@@ -2120,29 +2116,23 @@
     <string name="api_source_status_config_needed">输入源 URL</string>
     <string name="api_source_status_no_readings">还没有 API 读数</string>
     <string name="api_source_status_sync_failed">API 源同步失败</string>
-    <string name="outbound_api_preset_sheet_title">选择目标预设</string>
-    <string name="outbound_api_preset_custom_json_desc">将标准化血糖 JSON 通过 POST 发送到任意端点</string>
-    <string name="outbound_api_preset_telegram_desc">通过 Telegram Bot API 发送文本。URL 可指向中继服务</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">通过 VK 社区消息发送紧凑 GV 文本</string>
-    <string name="outbound_api_preset_vk_desc">通过 VK 社区消息发送可读血糖文本</string>
-    <string name="outbound_api_change_preset">更改</string>
-    <string name="outbound_api_telegram_recipient_help">使用数字 chat ID 或 @频道名。用户必须先启动机器人。</string>
-    <string name="outbound_api_vk_recipient_help">使用数字 VK 用户 ID 或 peer ID。每个接收者必须先给社区发消息。</string>
-    <string name="outbound_api_url_template_help">支持 {token}；如果无法访问 api.telegram.org，请使用中继 URL。</string>
-    <string name="api_source_preset">来源预设</string>
-    <string name="api_source_preset_sheet_title">选择来源预设</string>
+    <string name="outbound_api_telegram_recipient_help">使用数字 chat ID 或 @频道名。用户必须先启动机器人</string>
+    <string name="outbound_api_vk_recipient_help">使用数字 VK 用户 ID 或 peer ID。每个接收者必须先给社区发消息</string>
+    <string name="outbound_api_url_template_help">支持 {token}；如果无法访问 api.telegram.org，请使用中继 URL</string>
+    <string name="api_source_import_readings">导入读数</string>
+    <string name="api_source_preset">预设</string>
     <string name="api_source_preset_custom_json">自定义 JSON 端点</string>
-    <string name="api_source_preset_custom_json_desc">轮询返回标准化血糖 JSON 架构的 URL。</string>
+    <string name="api_source_preset_custom_json_desc">轮询返回标准化血糖 JSON 架构的 URL</string>
     <string name="api_source_preset_telegram">Telegram 机器人更新</string>
-    <string name="api_source_preset_telegram_desc">轮询 Telegram 机器人更新并导入 JSON 或紧凑 GV 读数。</string>
+    <string name="api_source_preset_telegram_desc">轮询 Telegram 机器人更新并导入 JSON 或紧凑 GV 读数</string>
     <string name="api_source_preset_vk_direct">VK 私信历史</string>
-    <string name="api_source_preset_vk_direct_desc">轮询 VK 消息并导入紧凑 GV 读数。</string>
+    <string name="api_source_preset_vk_direct_desc">轮询 VK 消息并导入紧凑 GV 读数</string>
     <string name="api_source_vk_token">VK 令牌</string>
     <string name="api_source_vk_sender_id">发送者或 peer ID</string>
-    <string name="api_source_vk_note">使用紧凑 VK 消息。超过 24 小时的消息可能消失。</string>
+    <string name="api_source_vk_note">使用紧凑 VK 消息。超过 24 小时的消息可能消失</string>
     <string name="api_source_telegram_token">Telegram 机器人令牌</string>
     <string name="api_source_telegram_chat_ids">允许的聊天 ID</string>
-    <string name="api_source_telegram_note">Telegram 最多保留机器人更新 24 小时。输入一个或多个允许导入机器人消息的聊天 ID/用户名。</string>
+    <string name="api_source_telegram_note">Telegram 最多保留机器人更新 24 小时。输入一个或多个允许导入机器人消息的聊天 ID/用户名</string>
     <string name="status_waiting_for_data">已连接，正在等待数据…</string>
     <string name="status_sensor_not_found">附近未找到传感器</string>
     <string name="status_auth_failed">认证失败</string>
@@ -2520,12 +2510,12 @@
     <string name="sensor_handover_multiple_text">传感器已到期,但有多个后续传感器处于活动状态。已跳过自动交接;请手动切换。</string>
     <string name="sensor_handover_successor_ready">后续传感器已就绪;到期时自动交接将接管</string>
     <string name="nightscout_upload_iob">发送活性胰岛素</string>
-    <string name="nightscout_upload_iob_desc">用 Juggluco 的 IOB 替代 Nightscout 的估算</string>
+    <string name="nightscout_upload_iob_desc">用 Glucy 的 IOB 替代 Nightscout 的估算</string>
     <string name="journal_iob_source_remote">来自上传设备的数值（Nightscout）</string>
     <string name="ottai_cloud_unbind_title">永久解除此传感器的绑定？</string>
-    <string name="ottai_cloud_unbind_message">%1$s 将从此 Ottai 账户中永久移除。此账户将无法再获取其凭据，该传感器也将无法再用于官方 Ottai 应用。JugglucoNG 中已保存的凭据和传感器状态不会改变。此操作无法撤销。</string>
+    <string name="ottai_cloud_unbind_message">%1$s 将从此 Ottai 账户中永久移除。此账户将无法再获取其凭据，该传感器也将无法再用于官方 Ottai 应用。Glucy 中已保存的凭据和传感器状态不会改变。此操作无法撤销。</string>
     <string name="ottai_cloud_unbind_confirm">永久解除绑定</string>
-    <string name="ottai_cloud_unbind_success">已从 Ottai 永久解除传感器绑定。JugglucoNG 中的传感器和已保存凭据未被更改。</string>
+    <string name="ottai_cloud_unbind_success">已从 Ottai 永久解除传感器绑定。Glucy 中的传感器和已保存凭据未被更改。</string>
     <string name="ottai_cloud_unbind_failed">无法从 Ottai 解除传感器绑定。</string>
     <string name="ottai_disconnect_forget_unbind">删除凭据并解除绑定</string>
     <string name="ottai_disconnect_forget_unbind_desc">删除已保存的密钥，并将传感器从 Ottai 账户解除绑定。之后将无法再连接。</string>
@@ -2584,7 +2574,6 @@
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">紧急短信</string>
-    <string name="outbound_api_preset_sms_desc">当警报无人处理、数值进入危险区间或数据连接中断时，向他人发送短信</string>
     <string name="sms_section_who">关于谁</string>
     <string name="sms_subject_name">姓名</string>
     <string name="sms_subject_name_help">放在每条消息开头，例如“Mia：低血糖警报无人处理”。</string>
@@ -2610,8 +2599,8 @@
     <string name="sms_alarm_types_desc">只有选中的警报可以发送短信。</string>
     <string name="sms_critical_title">危险数值</string>
     <string name="sms_critical_desc">血糖超出这些限值时发送。</string>
-    <string name="sms_critical_low">危险低值（%1$s）</string>
-    <string name="sms_critical_high">危险高值（%1$s）</string>
+    <string name="sms_critical_low">危险低值</string>
+    <string name="sms_critical_high">危险高值</string>
     <string name="sms_critical_grace">缓冲时间（分钟）</string>
     <string name="sms_critical_ignores_ack">关闭警报后仍然发送</string>
     <string name="sms_critical_ignores_ack_desc">关闭警报并不等于已经处理低血糖。</string>
@@ -2638,7 +2627,7 @@
     <string name="sms_max_per_hour">每小时最多消息数</string>
     <string name="sms_max_per_day">每天最多消息数</string>
     <string name="sms_sent_today">过去 24 小时已发送：%1$d</string>
-    <string name="sms_permission_desc">此目标需要 JugglucoNG 获得发送短信的权限才能工作。</string>
+    <string name="sms_permission_desc">此目标需要 Glucy 获得发送短信的权限才能工作。</string>
     <string name="sms_permission_grant">授予</string>
     <string name="sms_no_telephony">此设备无法发送短信。</string>
     <string name="sms_preview_title">预览</string>
@@ -2656,7 +2645,7 @@
     <string name="sms_event_no_data">已 %1$d 分钟没有传感器数据</string>
     <string name="sms_event_all_clear">已解除</string>
     <string name="sms_event_relay">更新（无数据连接）</string>
-    <string name="sms_event_test">来自 JugglucoNG 的测试消息</string>
+    <string name="sms_event_test">来自 Glucy 的测试消息</string>
     <string name="sms_body_no_reading">还没有读数</string>
 
     <!-- In-app updates (GitHub releases) -->
@@ -2696,13 +2685,13 @@
     <string name="app_updates_verifying_title">正在校验下载</string>
     <string name="app_updates_verifying_body">安装前检查签名与版本。</string>
     <string name="app_updates_ready_title">%1$s 已可安装</string>
-    <string name="app_updates_ready_body">Android 会请你确认。JugglucoNG 将关闭并重新打开；传感器连接会自动恢复。</string>
+    <string name="app_updates_ready_body">Android 会请你确认</string>
     <string name="app_updates_up_to_date_title">你使用的已是最新版本</string>
     <string name="app_updates_last_checked">上次检查：%1$s</string>
     <string name="app_updates_never_checked">从未</string>
     <string name="app_updates_error_title">检查更新失败</string>
-    <string name="app_updates_permission_title">允许 JugglucoNG 安装应用</string>
-    <string name="app_updates_permission_body">在 JugglucoNG 能安装自身更新之前，Android 需要一次性授权。</string>
+    <string name="app_updates_permission_title">允许 Glucy 安装应用</string>
+    <string name="app_updates_permission_body">在 Glucy 能安装自身更新之前，Android 需要一次性授权。</string>
     <string name="app_updates_permission_action">打开设置</string>
     <string name="app_updates_unsupported_store_title">更新由应用商店提供</string>
     <string name="app_updates_unsupported_store_body">此副本由 %1$s 安装，更新由其自行管理。</string>
@@ -2713,11 +2702,11 @@
     <string name="app_updates_error_parse">更新源返回了意外的内容。</string>
     <string name="app_updates_error_no_artifact">最新发布中没有适用于此构建的下载。</string>
     <string name="app_updates_error_checksum">下载文件与校验和不符，已删除。</string>
-    <string name="app_updates_error_signature">下载的 APK 使用了不同的签名密钥，已删除。请仅从官方发布页面安装 JugglucoNG。</string>
+    <string name="app_updates_error_signature">下载的 APK 使用了不同的签名密钥，已删除。请仅从官方发布页面安装 Glucy。</string>
     <string name="app_updates_error_package">下载的 APK 属于另一个应用。</string>
     <string name="app_updates_error_downgrade">该版本不比已安装的版本新。</string>
     <string name="app_updates_error_storage">可用空间不足，无法下载。</string>
-    <string name="app_updates_error_install_permission">JugglucoNG 尚未获得安装应用的权限。</string>
+    <string name="app_updates_error_install_permission">Glucy 尚未获得安装应用的权限。</string>
     <string name="app_updates_error_install_failed">安装未能完成。</string>
     <string name="app_updates_error_cancelled">已取消安装。</string>
     <string name="app_updates_source_title">更新源</string>
@@ -2782,6 +2771,7 @@
     </plurals>
     <string name="status_watch_reading">手表正在读取此传感器</string>
     <string name="return_sensor_to_phone">将传感器切回手机</string>
+    <string name="sibionics_v3_return_to_phone">更改 Adaptive V3 前，请将传感器切回手机并关闭自动切换。</string>
     <string name="clone_take_over_sensor">接管传感器</string>
     <string name="clone_return_sensor_to_sender">将传感器交还给发送端</string>
     <string name="wear_prediction_title">预测</string>
@@ -2881,6 +2871,8 @@
     <string name="quiet_window_select_end_time">静音至</string>
     <string name="sibionics_adaptive_v2">Adaptive V2（实验性）</string>
     <string name="sibionics_adaptive_v2_desc">独立的传感器状态估计，并给出可能范围</string>
+    <string name="sibionics_adaptive_v3">Adaptive V3（实验性，无厂商算法）</string>
+    <string name="sibionics_adaptive_v3_desc">带可能范围的开放物理模型</string>
     <string name="glucose_likely_range">可能范围</string>
     <string name="glucose_likely_range_value">可能范围 %1$s–%2$s</string>
     <string name="glucose_estimated">估计血糖</string>
@@ -3019,7 +3011,7 @@
     <string name="wearos_config_title">Wear OS 配置</string>
     <string name="watch_status_section">手表状态</string>
     <string name="watch_none_found">未找到 Wear OS 手表</string>
-    <string name="watch_none_found_hint">在手表上打开 Juggluco，然后点按刷新</string>
+    <string name="watch_none_found_hint">在手表上打开 Glucy，然后点按刷新</string>
     <string name="watch_routing_section">路由</string>
     <string name="watch_enter_amounts">在手表上输入数量</string>
     <string name="watch_enter_amounts_on">在手表上输入的记录会被保存并同步到手机。</string>
@@ -3067,6 +3059,8 @@
     <string name="aidex_adaptive_v2_desc">根据原始信号进行自适应估计并显示可能范围</string>
     <string name="aidex_algorithm_rebuilding">正在重新计算传感器历史记录</string>
     <string name="aidex_algorithm_failed">无法重新计算传感器历史记录</string>
+    <string name="voice_sensor_connection_sound">传感器连接提示音</string>
+    <string name="voice_sensor_connection_desc">传感器首次连接或长时间断开后重新连接时播放</string>
     <string name="voice_chime_title">播报血糖前提示音</string>
     <string name="voice_chime_desc">先播放一声短促提示音，让您在播报数值时已在聆听</string>
     <string name="voice_speak_twice_title">播报两次</string>
@@ -3092,7 +3086,6 @@
     <string name="data_smoothing_target_sent_desc">向其他应用的广播和上传</string>
     <string name="data_smoothing_fewer_summary_format">减少读数：%1$s</string>
     <string name="data_smoothing_collapse_desc_match">每 %1$d 分钟一个读数</string>
-    <string name="data_smoothing_collapse_desc_capped">每 5 分钟一个读数，使用 %1$d 分钟的平滑窗口</string>
     <string name="data_smoothing_preserve_originals">保留原始读数</string>
     <string name="data_smoothing_scope_current_only">仅当前血糖</string>
     <string name="data_smoothing_scope_chart_and_current">图表和当前血糖</string>
@@ -3109,7 +3102,7 @@
 
     <string name="alert_sound_volume">警报音量</string>
     <string name="watch_forwarding_section">通过手机通知</string>
-    <string name="watch_forwarding_title">血糖转发</string>
+    <string name="watch_forwarding_title">通知转发</string>
     <string name="watch_forwarding_standard">标准 Android</string>
     <string name="watch_forwarding_alarms_only">仅警报</string>
     <string name="watch_forwarding_every_reading">每个新读数</string>
@@ -3143,7 +3136,7 @@
     <string name="dexcom_share_warning">非官方接口：Dexcom 可能随时更改或封锁它。这不是医疗器械功能。</string>
     <string name="stream_history_mode">蓝牙+历史</string>
     <string name="history_stream_mode">历史+蓝牙</string>
-    <string name="libre_history_mode_caption">历史是传感器自身的数值，每 15 分钟保存一次，比蓝牙数据晚约 16 分钟。某一分钟的历史到达之前，以蓝牙数据代替。</string>
+    <string name="libre_history_mode_caption">蓝牙显示实时读数。传感器每 15 分钟记录一次历史数据，约 16 分钟后收到。组合模式中，第一项为主要数据源。历史数据到达前使用蓝牙读数。</string>
     <!-- Settings tab -->
     <string name="settings_section_display">显示</string>
     <string name="settings_section_sharing">共享</string>
@@ -3304,6 +3297,17 @@
     </plurals>
     <string name="nightscout_upload_sensor_start">发送传感器启动事件</string>
     <string name="nightscout_upload_sensor_start_desc">为每个传感器发送 Sensor Start 事件（使用时长、类型和序列号）</string>
+
+    <!-- Glucifer setup and compact destination controls. -->
+    <string name="glucifer_data_title">附加数据</string>
+    <string name="glucifer_live_short">立即发送变化</string>
+    <string name="glucifer_spacing_summary">请求间隔至少 %1$s</string>
+    <string name="glucifer_fallback_short">无更新时检查</string>
+    <string name="glucifer_spacing_short">后台请求间隔</string>
+    <string name="glucifer_help_install">1. 在 Home Assistant 中，将 pannal/glucifer-ha 作为自定义集成添加到 HACS。安装并重启后，在“设备与服务”中添加 Glucifer HA。</string>
+    <string name="glucifer_help_pair">2. 打开集成的配置页面。在此扫描二维码，或粘贴完整的连接 URL。请勿泄露此 URL。</string>
+    <string name="glucifer_help_test">3. 启用此目标并发送测试消息。在 Home Assistant 中检查数值。更改会自动保存。</string>
+    <string name="glucifer_setup_guide">打开设置指南</string>
     <string name="ican_calibration_marker">校准 (F6)</string>
     <string name="ican_calibration_status">校准</string>
     <string name="ican_calibration_installed">已安装</string>
@@ -3453,7 +3457,6 @@
     <string name="food_move_up">上移</string>
     <string name="food_move_down">下移</string>
     <string name="scan_sensor_qr">扫描传感器二维码</string>
-    <string name="spanish">西班牙语</string>
     <string name="portuguese_portugal">葡萄牙语（葡萄牙）</string>
     <string name="portuguese_brazil">葡萄牙语（巴西）</string>
     <string name="floating_layout_reading">读数</string>
@@ -3546,6 +3549,7 @@
     <string name="sensor_status_streaming_awaiting_data">数据流已建立（等待数据）</string>
     <string name="ottai_status_needs_cloud_bind">需要云端绑定</string>
     <string name="anytime_status_fetching_history">正在获取历史记录 %1$d/%2$d</string>
+    <string name="anytime_status_missing_records">无读数：缺少传感器之前的数据</string>
     <string name="anytime_status_ending_cycle">正在结束周期</string>
     <string name="anytime_status_end_cycle_failed">结束周期失败</string>
 
@@ -3554,9 +3558,9 @@
     <string name="libre3_managed_settings_desc">接收器 ID 和连接凭据</string>
     <string name="libre3_managed_receiver_account">使用 LibreView 账户 ID</string>
     <string name="libre3_managed_receiver_desc">接收器 ID %1$s</string>
-    <string name="libre3_managed_identity_none">尚未下载</string>
+    <string name="libre3_managed_identity_none">未设置</string>
     <string name="libre3_managed_identity_list">应用身份集 %1$s：%2$s</string>
-    <string name="libre3_managed_identity_desc">扫描 Libre 3 传感器时，JugglucoNG 通常会下载这些凭据。</string>
+    <string name="libre3_managed_identity_desc">Glucy 使用这些凭据连接 Libre 3 传感器。</string>
     <string name="libre3_managed_receiver_own">手机接收器 ID %1$s</string>
     <string name="libre3_managed_receiver_help">转移使用中的传感器时，请使用相同的接收器 ID。</string>
     <string name="libre3_managed_credentials">连接凭据</string>
@@ -3565,7 +3569,7 @@
     <string name="libre3_managed_remove_title">移除连接凭据？</string>
     <string name="libre3_managed_remove_desc">在恢复凭据前，已连接的传感器可能会停止发送读数。</string>
     <string name="libre3_managed_identity_source">来自 %3$s 的源 %1$s（sha256 %2$s…）</string>
-    <string name="libre3_managed_identity_download">下载身份</string>
+    <string name="libre3_managed_identity_download">设置连接凭据</string>
     <string name="libre3_managed_source_url">身份源 URL（https）</string>
     <string name="libre3_managed_source_digest">身份文件 SHA-256</string>
     <string name="libre3_managed_source_save">使用此源</string>
@@ -3575,14 +3579,16 @@
     <string name="libre3_managed_identity_remove">移除</string>
     <string name="libre3_managed_identity_imported">已导入 %1$d 个应用身份</string>
     <string name="libre3_managed_identity_import_failed">无法加载连接凭据：%1$s</string>
-    <string name="libre3_managed_identity_missing">在“传感器”中打开“添加传感器 → Libre → Libre 3”，下载连接凭据。</string>
+    <string name="libre3_managed_identity_missing">要设置连接凭据，请打开“传感器 → 添加传感器 → Libre → Libre 3”。</string>
     <string name="libre3_status_services_missing">缺少传感器服务；正在重试</string>
     <string name="libre3_lingo_identity_missing">在“传感器”中打开“添加传感器 → Libre → Libre 3”，在扫描前导入 Lingo 身份文件。</string>
     <string name="libre3_lingo_version_unsupported">此 Lingo 传感器使用不受支持的安全协议版本。</string>
     <string name="libre3_status_certificate_rejected">无法识别传感器证书；请重新扫描传感器</string>
+    <string name="libre3_status_data_quality">无读数（数据质量）</string>
     <string name="libre3_status_identity_missing">尚未导入 Libre 3 应用身份</string>
     <string name="libre3_status_lingo_identity_missing">尚未导入 Lingo 应用身份</string>
     <string name="libre3_status_identity_rejected">传感器未接受应用身份</string>
+    <string name="libre3_status_rescan_nfc">请在已配对的手机上使用自动模式，通过 NFC 重新扫描传感器</string>
     <string name="libre3_managed_receiver_save_failed">无法保存接收器 ID。请检查设备存储空间并重试。在 ID 保存成功前，NFC 配对将被阻止。</string>
 
     <!-- Completed Simplified Chinese translations -->
@@ -3830,7 +3836,7 @@
     <string name="clarity_read_settings_error">无法读取 Clarity 设置</string>
     <string name="clarity_save_settings_error">无法保存 Clarity 设置</string>
     <string name="clarity_unavailable">此版本不提供 Clarity 上传</string>
-    <string name="clarity_warning">非官方：JugglucoNG 以 Dexcom 自家应用的方式登录和上传。Dexcom 可能随时更改或封锁此功能。</string>
+    <string name="clarity_warning">非官方：Glucy 以 Dexcom 自家应用的方式登录和上传。Dexcom 可能随时更改或封锁此功能。</string>
     <string name="dashboard_glucose_chart_dots">以圆点显示葡萄糖读数</string>
     <string name="dashboard_glucose_chart_dot_size">葡萄糖图表的圆点大小</string>
     <!-- FreeStyle Libre 2 reader on a USB cable -->
@@ -3856,6 +3862,17 @@
     <string name="anytime_setup_qr_invalid">这不是有效的 Anytime 校准二维码。清空输入框可在不使用二维码的情况下继续，或扫描传感器的校准二维码。</string>
     <string name="anytime_setup_qr_wrong_label">这似乎是产品/UDI 标签，而不是校准二维码。清空输入框可在不使用二维码的情况下继续，或扫描传感器的校准二维码。</string>
     <string name="anytime_setup_qr_accepted">已接受校准二维码 · K=%1$s R=%2$s · %3$d 天</string>
+    <string name="anytime_setup_qr_accepted_kr">已接受校准二维码 · K=%1$s R=%2$s</string>
+    <string name="anytime_setup_qr_missing_title">缺少校准二维码</string>
+    <string name="anytime_setup_qr_missing_message">如果没有传感器包装上的校准二维码，应用只能估算。血糖读数可能明显偏低或偏高。</string>
+    <string name="anytime_setup_qr_missing_continue">不使用二维码继续</string>
+    <string name="anytime_setup_qr_use_with">用于 %1$s</string>
+    <string name="anytime_setup_qr_waiting">此二维码尚未使用。找到传感器后，它会显示在这里。如果其他应用已连接该传感器，请先关闭该应用。</string>
+    <string name="anytime_setup_running_title">您已经佩戴此传感器了吗？</string>
+    <string name="anytime_setup_running_message">如果它已在运行，请让它继续运行：重新启动会重复预热。仅当您刚刚佩戴新的传感器时，才选择“新传感器”。</string>
+    <string name="anytime_setup_running_keep">继续运行</string>
+    <string name="anytime_setup_running_new">新传感器</string>
+    <string name="calibration_signal_too_low">未校准：传感器信号过低，无法校准。</string>
     <string name="heart_rate_chart_title">图表上的心率</string>
     <string name="heart_rate_chart_desc">来自 Health Connect 的心率</string>
     <string name="heart_rate_chart_off">关闭</string>
@@ -3873,7 +3890,7 @@
     <string name="android_auto_glucose_title">葡萄糖</string>
     <string name="android_auto_loading">正在加载葡萄糖…</string>
     <string name="android_auto_no_current_reading">没有当前葡萄糖读数</string>
-    <string name="android_auto_open_phone">在手机上打开 JugglucoNG 并检查传感器连接。</string>
+    <string name="android_auto_open_phone">在手机上打开 Glucy 并检查传感器连接。</string>
     <string name="android_auto_trend">趋势 %1$s</string>
     <string name="android_auto_measured_at">测量时间 %1$s · %2$s</string>
     <string name="android_auto_just_now">刚刚</string>
@@ -3917,4 +3934,86 @@
     <string name="health_connect_section_import">导入</string>
     <string name="health_connect_manage_permissions_title">管理权限</string>
     <string name="health_connect_manage_permissions_with_count">管理权限 (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG 现已更名为 Glucy</string>
+    <string name="glucy_rename_body">名称和图标变了，传感器、读数和设置都保持不变。</string>
+    <string name="wear_open_status_title">状态与设置</string>
+    <string name="wear_reset_defaults_confirm">要重置此手表的 Wear OS 路由并将传感器连接切回手机吗？</string>
+    <string name="wear_route_via_phone">通过手机</string>
+    <string name="wear_detail_node_id">手表 ID</string>
+    <string name="wear_detail_history_chunks">%1$s（%2$d 批）</string>
+    <string name="wear_detail_network_info">网络信息</string>
+    <string name="wear_updates_title">手表应用与更新</string>
+    <string name="wear_alarms_title">手表警报</string>
+    <string name="wear_setup_watch">设置手表</string>
+    <string name="wear_sheet_phone_version">手机应用</string>
+    <string name="wear_sheet_watch_version">手表应用</string>
+    <string name="wear_install_steps_heading">如何安装或更新</string>
+    <string name="wear_status_protocol_mismatch">手表版本不兼容</string>
+    <string name="wear_updates_protocol_mismatch">请将手机和手表应用更新至相同版本</string>
+    <string name="wear_watches_section">手表</string>
+    <string name="wear_phone_activity">此手机上的 Wear OS 活动</string>
+    <string name="wear_history_attempt">上次尝试传输历史记录</string>
+    <string name="wear_request_queued">请求已加入队列</string>
+    <string name="wear_no_watch_connected_short">未连接</string>
+    <string name="wear_open_on_watch">在手表上打开 Glucy</string>
+    <string name="wear_debug_apk">使用 Wear OS 调试版 APK</string>
+    <string name="wear_wireless_debug">开启无线调试</string>
+    <string name="wear_install_on_watch">安装到手表</string>
+    <string name="wear_installing">正在安装…</string>
+    <string name="wear_use_installer">使用 ADB 或 Wear OS 安装工具</string>
+    <string name="wear_developer_options">手表设置 › 开发者选项</string>
+    <string name="wear_matching_build">使用匹配的 Wear OS 版本</string>
+    <string name="wear_same_wifi">将两台设备连接到同一 Wi-Fi 网络</string>
+    <string name="wear_pair_new">在手表上点按“配对新设备”</string>
+    <string name="wear_check_address">核对手表上的地址</string>
+    <string name="wear_disable_debug">关闭无线调试</string>
+    <string name="wear_no_release">未找到与此版本匹配的手表应用。</string>
+    <string name="wear_pair_again">请在手表上打开“配对新设备”，然后重试。</string>
+    <string name="wear_last_received">此手表上次接收时间</string>
+    <string name="wear_check_watch_build">检查手表应用</string>
+    <string name="wear_checking_watch_build">正在检查手表应用…</string>
+    <string name="wear_watch_build_matches">手表应用与手机应用版本匹配</string>
+    <string name="wear_matching_watch_build_available">有适用于手表的匹配版本</string>
+    <string name="wear_watch_build_newer">手表应用比手机应用更新</string>
+    <string name="wear_watch_build_unverified">无法验证手表上已安装的版本</string>
+    <string name="wear_install_matching_build_action">安装匹配版本</string>
+    <string name="wear_watch_app_installed">手表应用已安装</string>
+    <string name="wear_adb_manage">ADB 配对</string>
+    <string name="wear_adb_saved">已保存配对</string>
+    <string name="wear_adb_not_saved">未保存</string>
+    <string name="wear_adb_pair_action">配对并重新安装</string>
+    <string name="wear_adb_pair_again_action">重新配对并安装</string>
+    <string name="wear_adb_forget">忘记此手机上的配对</string>
+    <string name="wear_adb_forget_on_watch">在手表上：无线调试 › 已配对的设备</string>
+    <string name="wear_adb_management_description">通过无线调试配对以安装应用</string>
+    <string name="wear_adb_saved_unavailable">无法使用已保存的配对重新连接。请检查无线调试设置或重新配对。</string>
+    <string name="wear_adb_completion_description">无线调试开启时，可在 7 天内重复使用此配对</string>
+    <string name="wear_adb_keep_updates">保存以供以后更新</string>
+    <string name="wear_adb_tear_down">完成但不保存</string>
+    <string name="wear_adb_forget_confirmation">此操作会删除本手机上已保存的配对。安装手表更新时需要重新配对。</string>
+
+    <string name="journal_type_blood_pressure">血压</string>
+    <string name="journal_bp_value_mmhg">%1$d/%2$d mmHg</string>
+    <string name="journal_bp_pulse_value">%1$d bpm</string>
+    <string name="journal_dashboard_blood_pressure_desc">图表中用于已导入血压的标记</string>
+    <string name="health_connect_import_blood_pressure_title">血压</string>
+    <string name="health_connect_import_blood_pressure_desc">将血压测量值添加到日志</string>
+    <string name="health_connect_blood_pressure_permission_needed">请在 Health Connect 中允许读取血压</string>
+
+    <string name="health_connect_import_resting_heart_rate_title">静息心率</string>
+    <string name="health_connect_import_resting_heart_rate_desc">显示静息心率标记和血压脉搏</string>
+    <string name="health_connect_resting_heart_rate_permission_needed">请在 Health Connect 中允许读取静息心率</string>
+    <string name="resting_heart_rate_tooltip_value">静息 %1$d bpm</string>
+
+    <string name="wear_alarms_independent_title">独立声音与振动</string>
+    <string name="wear_alarms_independent_off_desc">手表使用手机的警报声音和振动</string>
+    <string name="wear_alarms_independent_on_desc">阈值和警报条件仍与手机保持同步</string>
+    <string name="wear_alarms_following_phone">跟随手机</string>
+    <string name="wear_alarms_all_title">所有手表警报</string>
+    <string name="wear_alarms_all_enabled">已为所有警报开启</string>
+    <string name="wear_alarms_some_enabled">%1$d / %2$d 项警报</string>
+    <string name="wear_alarms_phone_settings_desc">阈值、时段和已启用的警报</string>
+    <string name="glucifer_journal_clear_title">清空 Home Assistant 日志？</string>
+    <string name="glucifer_journal_clear_body">停止同步日志，并在下次成功连接后清空 Home Assistant 中的日志记录。Glucy 中的记录将保留。</string>
+    <string name="glucifer_journal_clear_action">清空并停止同步</string>
 </resources>

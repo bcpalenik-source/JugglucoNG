@@ -11,10 +11,17 @@ import android.nfc.Tag
  * the call site skips (P2) — the stub it had was an empty method.
  */
 interface NovoPenScan {
+    fun isEnabled(): Boolean
     fun onTag(activity: MainActivity, tag: Tag)
 }
 
 object NovoPenAccess {
+    // Android leaves getTechList() order undefined. ISO-DEP identifies a candidate
+    // for the pen reader; the reader still has to verify the pen protocol.
+    @JvmStatic
+    fun isPenTag(techList: Array<String>?): Boolean =
+        techList?.contains("android.nfc.tech.IsoDep") == true
+
     @Volatile
     private var scan: NovoPenScan? = null
 

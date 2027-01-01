@@ -986,6 +986,8 @@ static void writeMirrorCalibrationFile(const char *serial, const char *json) {
     }
 }
 
+void javaMirrorRosterPublished() {}
+
 extern void javaMirrorSyncSensor(const char *serial, bool forceFull, int cloneTransport,
                                  const char *cloneConnectionIdentity);
 void javaMirrorSyncSensor(const char *serial, bool forceFull, int cloneTransport,
@@ -997,6 +999,12 @@ void javaMirrorSyncRecentSensor(const char *serial, int64_t anchorTimeMs,
                                 int cloneTransport, const char *cloneConnectionIdentity) {
     LOGGER("javaMirrorSyncRecentSensor(%s,%lld,%d,%s)\n", serial ? serial : "(null)",
            static_cast<long long>(anchorTimeMs), cloneTransport,
+           cloneConnectionIdentity ? cloneConnectionIdentity : "(null)");
+}
+void javaMirrorSyncSensorWindow(const char *serial, int64_t startTimeMs,
+                                int cloneTransport, const char *cloneConnectionIdentity) {
+    LOGGER("javaMirrorSyncSensorWindow(%s,%lld,%d,%s)\n", serial ? serial : "(null)",
+           static_cast<long long>(startTimeMs), cloneTransport,
            cloneConnectionIdentity ? cloneConnectionIdentity : "(null)");
 }
 void javaMirrorReconcilePrimarySensor(const char *serial) {

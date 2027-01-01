@@ -216,13 +216,6 @@ public class SensorBluetooth {
                         }
                         return cb;
                     }
-                    {
-                        if (doLog) {
-                            Log.d(LOG_ID, "not: " + cb.SerialNumber);
-                        }
-                        ;
-                    }
-                    ;
                 }
             } else if (doLog) {
                 Log.d(LOG_ID, "Scan returns device without name");
@@ -246,12 +239,25 @@ public class SensorBluetooth {
 
     // long foundtime=0L;
 
-    @SuppressLint("MissingPermission")
-    private boolean checkdevice(BluetoothDevice device) {
-        return checkdevice(device, null, null);
+    private static final class ScanMatch {
+        static final ScanMatch NONE = new ScanMatch(null, false);
+        static final ScanMatch STOP = new ScanMatch(null, true);
+
+        final SuperGattCallback callback;
+        final boolean stopScanning;
+
+        ScanMatch(SuperGattCallback callback, boolean stopScanning) {
+            this.callback = callback;
+            this.stopScanning = stopScanning;
+        }
     }
 
-    private boolean checkdevice(BluetoothDevice device, String advertisedName, ScanResult scanResult) {
+    @SuppressLint("MissingPermission")
+    private boolean checkdevice(BluetoothDevice device) {
+        return checkdeviceWithMatch(device, null, null).stopScanning;
+    }
+
+    private ScanMatch checkdeviceWithMatch(BluetoothDevice device, String advertisedName, ScanResult scanResult) {
         try {
             SuperGattCallback cb = getCallback(device, advertisedName, scanResult);
             if (cb != null) {
@@ -290,7 +296,7 @@ public class SensorBluetooth {
                 if (newdev) {
                     SensorBluetooth.this.connectToActiveDevice(cb, 0);
                 }
-                return ret;
+                return new ScanMatch(cb, ret);
             }
             {
                 if (doLog) {
@@ -299,12 +305,12 @@ public class SensorBluetooth {
                 ;
             }
             ;
-            return false;
+            return ScanMatch.NONE;
         } catch (Throwable e) {
             Log.stack(LOG_ID, "checkdevice", e);
             if (Build.VERSION.SDK_INT > 30 && !Applic.mayscan())
                 Applic.missingScanPermission();
-            return true;
+            return ScanMatch.STOP;
         }
     }
 
@@ -318,10 +324,10 @@ public class SensorBluetooth {
         @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
         private final ScanCallback mScanCallback = new ScanCallback() {
             @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
-            private synchronized boolean processScanResult(ScanResult scanResult) {
+            private synchronized ScanMatch processScanResult(ScanResult scanResult) {
                 if (!mScanning) {
                     Log.i(LOG_ID, "!mScanning");
-                    return true;
+                    return ScanMatch.STOP;
                 }
                 if (gattcallbacks.size() < 1) {
                     {
@@ -332,12 +338,12 @@ public class SensorBluetooth {
                     }
                     ;
                     SensorBluetooth.this.stopScan(false);
-                    return true;
+                    return ScanMatch.STOP;
                 }
                 String advertisedName = scanResult.getScanRecord() == null
                         ? null
                         : scanResult.getScanRecord().getDeviceName();
-                return checkdevice(scanResult.getDevice(), advertisedName, scanResult);
+                return checkdeviceWithMatch(scanResult.getDevice(), advertisedName, scanResult);
             }
             // private boolean resultbusy=false;
 
@@ -348,13 +354,9 @@ public class SensorBluetooth {
                     Log.d(LOG_ID, "onScanResult");
                 }
                 ;
-                processScanResult(scanResult);
-                String advertisedName = scanResult.getScanRecord() == null
-                        ? null
-                        : scanResult.getScanRecord().getDeviceName();
-                SuperGattCallback cb = getCallback(scanResult.getDevice(), advertisedName, scanResult);
-                if (cb != null && !SensorOwnershipRuntime.blocksLocalConnection(cb.SerialNumber)) {
-                    cb.onScanResult(scanResult);
+                final ScanMatch match = processScanResult(scanResult);
+                if (match.callback != null && !SensorOwnershipRuntime.blocksLocalConnection(match.callback.SerialNumber)) {
+                    match.callback.onScanResult(scanResult);
                 }
             }
 
@@ -365,8 +367,16 @@ public class SensorBluetooth {
                 }
                 ;
                 final var len = list.size();
-                for (int i = 0; i < len && !processScanResult(list.get(i)); ++i)
-                    ;
+                for (int i = 0; i < len; ++i) {
+                    final ScanResult result = list.get(i);
+                    final ScanMatch match = processScanResult(result);
+                    if (match.callback != null && !SensorOwnershipRuntime.blocksLocalConnection(match.callback.SerialNumber)) {
+                        match.callback.onScanResult(result);
+                    }
+                    if (match.stopScanning) {
+                        break;
+                    }
+                }
             }
 
             @Override
@@ -430,6 +440,13 @@ public class SensorBluetooth {
         }
 
         private int scanTries = 0;
+        // Null when the active scan is unfiltered; otherwise the service UUIDs passed to startScan().
+        private Set<UUID> activeFilterServices = null;
+
+        @Override
+        public boolean coversPendingTargets() {
+            return scanFiltersCoverPendingTargets(activeFilterServices, gattcallbacks);
+        }
 
         @SuppressLint("MissingPermission")
         @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
@@ -439,15 +456,17 @@ public class SensorBluetooth {
                     Log.i(LOG_ID, "Scanner21.start ENTRY");
                 }
                 List<ScanFilter> mScanFilters = new ArrayList<>();
+                HashSet<UUID> filterServices = new HashSet<>();
                 // Remove the %2 logic to ensure we always scan when requested
                 if (true) {
                     if (doLog) {
                         Log.d(LOG_ID, "SCAN: preparing filters for " + gattcallbacks.size() + " devices");
                     }
                     for (var cb : gattcallbacks) {
-                        // A network follower has no service and is never advertised: letting its
-                        // null drop every filter would only make the scan unfiltered.
-                        if (!cb.usesBluetoothDiscovery())
+                        // A network follower, watch-owned sensor, or already-connected sensor is not
+                        // advertising: letting its null service drop every filter would force an
+                        // unnecessary unfiltered scan.
+                        if (!needsBluetoothDiscovery(cb))
                             continue;
                         final var service = cb.getService();
                         if (service == null) {
@@ -455,17 +474,26 @@ public class SensorBluetooth {
                                 Log.i(LOG_ID, "SCAN: " + cb.SerialNumber + " has no service filter");
                             }
                             mScanFilters = null;
+                            filterServices = null;
                             break; // If one is null, we scan without filters
                         } else {
                             if (mScanFilters != null) {
                                 if (doLog) {
                                     Log.i(LOG_ID, "SCAN: add filter " + service.toString() + " for " + cb.SerialNumber);
                                 }
+                                filterServices.add(service);
                                 ScanFilter.Builder builder2 = new ScanFilter.Builder();
                                 builder2.setServiceUuid(new ParcelUuid(service));
                                 mScanFilters.add(builder2.build());
                             }
                         }
+                    }
+                    if (mScanFilters != null && mScanFilters.isEmpty()) {
+                        if (doLog) {
+                            Log.i(LOG_ID, "SCAN: no callbacks require BLE discovery");
+                        }
+                        activeFilterServices = null;
+                        return false;
                     }
                 }
 
@@ -475,7 +503,9 @@ public class SensorBluetooth {
                 }
                 try {
                     this.mBluetoothLeScanner.startScan(mScanFilters, mScanSettings, mScanCallback);
+                    activeFilterServices = filterServices;
                 } catch (Throwable e) {
+                    activeFilterServices = null;
                     Log.stack(LOG_ID, e);
                     if (Build.VERSION.SDK_INT > 30 && !Applic.mayscan())
                         Applic.missingScanPermission();
@@ -489,6 +519,7 @@ public class SensorBluetooth {
         @SuppressLint("MissingPermission")
         @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
         public void stop() {
+            activeFilterServices = null;
             if (mBluetoothLeScanner != null) {
                 {
                     if (doLog) {
@@ -633,7 +664,7 @@ public class SensorBluetooth {
                 Log.i(LOG_ID, "scanRunnable ENTRY");
             }
             scantime = System.currentTimeMillis();
-            if (bluetoothIsEnabled() && hasScanTargets(gattcallbacks)) {
+            if (bluetoothIsEnabled() && hasPendingScanTarget(gattcallbacks)) {
                 if (!scanner.init()) {
                     Log.w(LOG_ID, "Scanner init failed, retrying in 2s...");
                     scheduleScanLocked(2000);
@@ -679,6 +710,84 @@ public class SensorBluetooth {
         return false;
     }
 
+    private BluetoothManager resolveBluetoothManager() {
+        if (mBluetoothManager != null) {
+            return mBluetoothManager;
+        }
+        if (Applic.app != null) {
+            return (BluetoothManager) Applic.app.getSystemService(Context.BLUETOOTH_SERVICE);
+        }
+        return null;
+    }
+
+    /**
+     * Whether this callback still needs BLE discovery. Already-connected sensors
+     * (GATT STATE_CONNECTED) do not advertise and must not keep an unfiltered scan
+     * or timeout retry loop running.
+     */
+    boolean needsBluetoothDiscovery(SuperGattCallback cb) {
+        if (!cb.usesBluetoothDiscovery()) {
+            return false;
+        }
+        if (SensorOwnershipRuntime.blocksLocalConnection(cb.SerialNumber)) {
+            return false;
+        }
+        if (cb.mActiveBluetoothDevice != null && cb.mBluetoothGatt != null) {
+            final BluetoothManager manager = resolveBluetoothManager();
+            if (manager != null) {
+                try {
+                    if (manager.getConnectionState(cb.mActiveBluetoothDevice, GATT)
+                            == BluetoothGatt.STATE_CONNECTED) {
+                        return false;
+                    }
+                } catch (SecurityException ignored) {
+                    // Fall through and allow discovery when connection state cannot be queried.
+                }
+            }
+        }
+        return true;
+    }
+
+    boolean hasPendingScanTarget(Iterable<SuperGattCallback> callbacks) {
+        for (SuperGattCallback cb : callbacks) {
+            if (needsBluetoothDiscovery(cb)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean scanFiltersCoverPendingTargets(Set<UUID> activeFilterServices,
+            Iterable<SuperGattCallback> callbacks) {
+        if (activeFilterServices == null) {
+            return true;
+        }
+        for (SuperGattCallback cb : callbacks) {
+            if (!needsBluetoothDiscovery(cb)) {
+                continue;
+            }
+            final UUID service = cb.getService();
+            if (service == null || !activeFilterServices.contains(service)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Stops an active or pending shared scan once every discovery target is connected. */
+    public static void stopScanIfIdle() {
+        final SensorBluetooth blue = blueone;
+        if (blue == null) {
+            return;
+        }
+        synchronized (blue) {
+            if ((blue.mScanning || blue.scanstart) && !gattcallbacks.isEmpty()
+                    && !blue.hasPendingScanTarget(gattcallbacks)) {
+                blue.stopScan(false);
+            }
+        }
+    }
+
     /**
      * Whether every callback the shared scan looks for has its device. Network followers share
      * the roster but never get one; counting them kept every scan running to its timeout, and a
@@ -686,7 +795,9 @@ public class SensorBluetooth {
      */
     static boolean everyScanTargetFound(Iterable<SuperGattCallback> callbacks) {
         for (SuperGattCallback one : callbacks) {
-            if (one.usesBluetoothDiscovery() && one.mActiveBluetoothDevice == null) {
+            if (one.usesBluetoothDiscovery()
+                    && !SensorOwnershipRuntime.blocksLocalConnection(one.SerialNumber)
+                    && one.mActiveBluetoothDevice == null) {
                 if (doLog) {
                     Log.i(LOG_ID, one.SerialNumber + " not found");
                 }
@@ -760,11 +871,23 @@ public class SensorBluetooth {
             Applic.Toaster(R.string.bluetooth_is_turned_off);
             return false;
         }
-        if (mScanning) {
+        if (!gattcallbacks.isEmpty() && !hasPendingScanTarget(gattcallbacks)) {
             if (doLog) {
-                Log.i(LOG_ID, "scanStarter skipped, scan already active");
+                Log.i(LOG_ID, "scanStarter skipped, no sensors require BLE discovery");
             }
             return false;
+        }
+        if (mScanning) {
+            if (scanner.coversPendingTargets()) {
+                if (doLog) {
+                    Log.i(LOG_ID, "scanStarter skipped, scan already active");
+                }
+                return false;
+            }
+            if (doLog) {
+                Log.i(LOG_ID, "scanStarter restarting active scan to cover newly pending targets");
+            }
+            stopScan(false);
         }
         if (scanstart) {
             // One scan stays scheduled. A request due sooner than it (Forget in the Bluetooth
@@ -819,7 +942,8 @@ public class SensorBluetooth {
             this.mScanning = false;
             scanner.stop();
             if (retry) {
-                if (bluetoothIsEnabled()) {
+                if (bluetoothIsEnabled()
+                        && (gattcallbacks.isEmpty() || hasPendingScanTarget(gattcallbacks))) {
                     int waitscan = scaninterval;
                     if (scantime > 0L) {
                         for (SuperGattCallback cb : gattcallbacks) {
@@ -1029,26 +1153,12 @@ public class SensorBluetooth {
      */
     public static void retireCallback(SuperGattCallback callback) {
         if (callback == null) return;
-        final SensorBluetooth blue = blueone;
-        if (blue != null) {
-            blue.retireCallbackLocked(callback);
-            return;
+        synchronized (gattcallbacks) {
+            if (!gattcallbacks.remove(callback)) return;
+            if (doLog) Log.i(LOG_ID, "retireCallback " + callback.SerialNumber);
+            callback.free();
+            Natives.setmaxsensors(gattcallbacks.size());
         }
-        synchronized (SensorBluetooth.class) {
-            if (gattcallbacks.remove(callback)) {
-                callback.free();
-                Natives.setmaxsensors(gattcallbacks.size());
-            }
-        }
-    }
-
-    private synchronized void retireCallbackLocked(SuperGattCallback callback) {
-        if (!gattcallbacks.remove(callback)) return;
-        if (doLog) {
-            Log.i(LOG_ID, "retireCallback " + callback.SerialNumber);
-        }
-        callback.free();
-        Natives.setmaxsensors(gattcallbacks.size());
     }
 
     public static void finishDriverHandover(CurrentSensorSelection.DriverHandover handover, String successor) {
@@ -1073,56 +1183,37 @@ public class SensorBluetooth {
         }
     }
 
-    private synchronized void removeDevice(String str) {
-        // Use SensorIdentity.matches() instead of strict String.equals so that
-        // disconnect/forget works regardless of which form of the serial the UI
-        // passes in: provisional ICN- alias, 11-char short tail, 16-char
-        // canonical, or 24-char vendor-padded form. Strict equality previously
-        // logged "didn't remove" whenever any of those forms didn't byte-match
-        // the live gattcallbacks SerialNumber, leaving stale gatts in the list.
-        final int target = findGattCallbackIndex(str);
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            var gatt = gattcallbacks.get(i);
-            if (i == target) {
-                final String removedSerial = gatt.SerialNumber;
-                {
-                    if (doLog) {
-                        Log.i(LOG_ID, "removeDevice " + removedSerial);
+    private void removeDevice(String str) {
+        // Use the roster monitor, not the instance's scan-state monitor.
+        // Match a stable snapshot so a legacy direct list writer cannot shift
+        // an index onto another callback while a sensor is being forgotten.
+        synchronized (gattcallbacks) {
+            final var snapshot = new ArrayList<>(gattcallbacks);
+            final int target = findGattCallbackIndex(snapshot, str);
+            if (target >= 0) {
+                final var removed = snapshot.get(target);
+                final String removedSerial = removed.SerialNumber;
+                if (gattcallbacks.remove(removed)) {
+                    if (doLog) Log.i(LOG_ID, "removeDevice " + removedSerial);
+                    removed.free();
+                    rehomeCurrentSensorAfterRemoval(str);
+                    if (removedSerial != null && !removedSerial.equals(str)) {
+                        rehomeCurrentSensorAfterRemoval(removedSerial);
                     }
-                    ;
+                    Natives.setmaxsensors(gattcallbacks.size());
+                    removePersistedManagedSensor(str);
+                    if (removedSerial != null && !removedSerial.equals(str)) {
+                        removePersistedManagedSensor(removedSerial);
+                    }
+                    for (var callback : gattcallbacks) callback.stopHealth = false;
+                    Notify.refreshAfterDisplaySourcesChanged();
+                    GlucoseUpdateBroadcaster.sendNow();
+                    return;
                 }
-                ;
-                gatt.free();
-                gattcallbacks.remove(i);
-                rehomeCurrentSensorAfterRemoval(str);
-                if (removedSerial != null && !removedSerial.equals(str)) {
-                    rehomeCurrentSensorAfterRemoval(removedSerial);
-                }
-                Natives.setmaxsensors(gattcallbacks.size());
-                removePersistedManagedSensor(str);
-                if (removedSerial != null && !removedSerial.equals(str)) {
-                    removePersistedManagedSensor(removedSerial);
-                }
-                for (; i < gattcallbacks.size(); ++i) {
-                    gatt = gattcallbacks.get(i);
-                    gatt.stopHealth = false;
-                }
-                // Only now does the roster stop naming it. A redraw before this could still
-                // resolve the removed sensor, and a replacement has no reading to trigger one.
-                Notify.refreshAfterDisplaySourcesChanged();
-                GlucoseUpdateBroadcaster.sendNow();
-                return;
-            } else {
-                gatt.stopHealth = false;
             }
+            for (var callback : gattcallbacks) callback.stopHealth = false;
+            if (doLog) Log.i(LOG_ID, "removeDevice: didn't remove" + str);
         }
-        {
-            if (doLog) {
-                Log.i(LOG_ID, "removeDevice: didn't remove" + str);
-            }
-            ;
-        }
-        ;
     }
 
     private static void removePersistedManagedSensor(String serial) {
@@ -1148,18 +1239,13 @@ public class SensorBluetooth {
     }
 
     private void removeDevices() {
-        {
-            if (doLog) {
-                Log.i(LOG_ID, "removeDevices()");
+        synchronized (gattcallbacks) {
+            if (doLog) Log.i(LOG_ID, "removeDevices()");
+            for (var callback : gattcallbacks) {
+                if (gattcallbacks.remove(callback)) callback.free();
             }
-            ;
+            Natives.setmaxsensors(gattcallbacks.size());
         }
-        ;
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            gattcallbacks.get(i).free();
-        }
-        gattcallbacks.clear();
-        Natives.setmaxsensors(0);
     }
 
     private void destruct() {
@@ -1268,37 +1354,157 @@ public class SensorBluetooth {
         }
     }
 
-    synchronized void addPersistedManagedCallbacks() {
-        final Context context = Applic.app;
-        if (context == null) {
-            return;
+    /** One already provisioned native record on the native operations queue.
+     * Do not change selection, restart other drivers, or dial before route ACK. */
+    void prepareNativeCallback(String name) {
+        synchronized (gattcallbacks) {
+            if (blueone != this || !bluetoothStarted || findGattCallbackIndex(name) >= 0)
+                return;
+            final long ptr = Natives.getdataptr(name);
+            if (ptr == 0L)
+                return;
+            final SuperGattCallback callback = getGattCallback(name, ptr);
+            if (callback != null) {
+                gattcallbacks.add(callback);
+                Natives.setmaxsensors(gattcallbacks.size());
+            } else {
+                Natives.freedataptr(ptr);
+            }
         }
-        for (String sensorId : ManagedSensorIdentityRegistry.INSTANCE.persistedSensorIds(context)) {
-            if (findGattCallbackIndex(sensorId) >= 0) {
-                continue;
+    }
+
+    /**
+     * A native Dexcom scan may have converted a plain mirrored record in
+     * place. Its old stream wrapper still references the moved-aside files,
+     * so an ID-only roster refresh cannot reuse it. Rebind this exact native
+     * record by its sensor index; no global scan/connection restart.
+     */
+    boolean prepareDexcomCallback(String name) {
+        synchronized (gattcallbacks) {
+            if (blueone != this) return false;
+            final long ptr = Natives.getdataptr(name);
+            if (ptr == 0L) return false;
+            boolean retained = false;
+            try {
+                if (Natives.getLibreVersion(ptr) != 0x40) return false;
+                final ArrayList<SuperGattCallback> mirrors = new ArrayList<>();
+                DexGattCallback existing = null;
+                int index = gattcallbacks.size();
+                for (SuperGattCallback callback : gattcallbacks) {
+                    synchronized (callback) {
+                        if (callback.dataptr == 0L || !Natives.sameSensor(ptr, callback.dataptr)) continue;
+                        if (callback instanceof DexGattCallback dex) {
+                            existing = dex;
+                        } else if (callback instanceof Libre2GattCallback) {
+                            index = Math.min(index, gattcallbacks.indexOf(callback));
+                            mirrors.add(callback);
+                        } else {
+                            return false; // Never replace a different real driver.
+                        }
+                    }
+                }
+                final DexGattCallback replacement = existing == null ? new DexGattCallback(name, ptr) : existing;
+                for (SuperGattCallback mirror : mirrors) {
+                    if (gattcallbacks.remove(mirror)) mirror.free();
+                }
+                if (existing == null) {
+                    gattcallbacks.add(Math.max(0, Math.min(index, gattcallbacks.size())), replacement);
+                    retained = true;
+                }
+                Natives.setmaxsensors(gattcallbacks.size());
+                return true;
+            } finally {
+                if (!retained) Natives.freedataptr(ptr);
             }
-            final long dataptr = resolvePersistedManagedDataptr(sensorId);
-            final SuperGattCallback cb = ManagedSensorIdentityRegistry.INSTANCE.createManagedCallback(context, sensorId, dataptr);
-            if (cb == null) {
-                continue;
+        }
+    }
+
+    // A native poll-only history mirror may initially get a generic Libre2
+    // callback. Keep genuine drivers (including other managed families) and
+    // replace only an exact, credential-free shell once its own setup arrives.
+    private static boolean replaceableManagedMirror(SuperGattCallback callback, String sensorId) {
+        if (callback.getClass() != Libre2GattCallback.class || callback.dataptr == 0L
+                || callback.mBluetoothGatt != null || callback.charcha[0] != 0L) return false;
+        final var family = ManagedSensorIdentityRegistry.INSTANCE.exactPersistedNativeFamily(
+                sensorId, Natives.getSensorIndexFromDataPtr(callback.dataptr));
+        return family != null && family.getNativeCode() != 0
+                && Natives.isManagedMirrorPlaceholder(callback.dataptr, family.getNativeCode());
+    }
+
+    /** Call under the roster lock after the callback is no longer in the roster. */
+    private static void disposeUnretainedCallback(SuperGattCallback callback, boolean previouslyShared) {
+        synchronized (callback) {
+            if (previouslyShared || gattcallbacks.stream().anyMatch(other -> other.dataptr == callback.dataptr)) {
+                // A former owner may have been removed while we constructed the
+                // driver. Never touch that borrowed native wrapper during close.
+                callback.dataptr = 0L;
+                callback.discard();
+            } else {
+                callback.free();
             }
-            if (findGattCallbackIndex(cb.SerialNumber) >= 0) {
-                // The persisted id and the driver's own serial can spell the same sensor
-                // differently, so this is reachable even though the id was checked above.
-                // The duplicate shares the live callback's dataptr — freeing it would
-                // release that sensor's native data out from under it.
-                cb.discard();
-                continue;
-            }
-            gattcallbacks.add(cb);
-            final boolean canRunWithoutNativeData =
-                    cb instanceof ManagedBluetoothSensorDriver
+        }
+    }
+
+    void addPersistedManagedCallbacks() {
+        final Context context = Applic.app;
+        if (context == null) return;
+        synchronized (gattcallbacks) {
+            for (String sensorId : ManagedSensorIdentityRegistry.INSTANCE.persistedSensorIds(context)) {
+                final var snapshot = new ArrayList<>(gattcallbacks);
+                final int existingIndex = findGattCallbackIndex(snapshot, sensorId);
+                final SuperGattCallback existing = existingIndex < 0 ? null : snapshot.get(existingIndex);
+                if (existing != null && existing.getClass() != Libre2GattCallback.class) continue;
+                // The old wrapper and its native pointer stay alive until a new
+                // driver has been constructed; queued connects cannot race retirement.
+                synchronized (existing == null ? gattcallbacks : existing) {
+                    if (existing != null && (!gattcallbacks.contains(existing) || !replaceableManagedMirror(existing, sensorId))) continue;
+                    final long existingPointer = existing == null ? 0L : existing.dataptr;
+                    final long[] ownedPointers = snapshot.stream().mapToLong(other -> other.dataptr).toArray();
+                    final boolean oldPointerShared = existing != null && snapshot.stream().anyMatch(
+                            other -> other != existing && other.dataptr == existing.dataptr);
+                    final long dataptr = resolvePersistedManagedDataptr(sensorId);
+                    final SuperGattCallback cb = ManagedSensorIdentityRegistry.INSTANCE.createManagedCallback(context, sensorId, dataptr);
+                    if (cb == null) continue;
+                    final boolean borrowedPointer = cb.dataptr != 0L &&
+                            Arrays.stream(ownedPointers).anyMatch(ptr -> ptr == cb.dataptr);
+                    if (gattcallbacks.stream().anyMatch(other -> other != existing
+                            && (callbackMatchesSensorId(other, sensorId) || callbackMatchesSensorId(other, cb.SerialNumber)))) {
+                        // Never dispose of a native wrapper still referenced by another callback.
+                        disposeUnretainedCallback(cb, borrowedPointer);
+                        continue;
+                    }
+                    if (existing == null) {
+                        gattcallbacks.add(cb);
+                    } else {
+                        if (!gattcallbacks.contains(existing) || existing.dataptr != existingPointer
+                                || !replaceableManagedMirror(existing, sensorId)) {
+                            disposeUnretainedCallback(cb, borrowedPointer);
+                            continue;
+                        }
+                        // Older registry paths also mutate the COW list directly.
+                        // Replace by object identity in one atomic list operation;
+                        // an earlier removal cannot redirect the replacement.
+                        final boolean[] replaced = {false};
+                        gattcallbacks.replaceAll(candidate -> {
+                            if (candidate != existing || candidate.dataptr != existingPointer) return candidate;
+                            replaced[0] = true;
+                            return cb;
+                        });
+                        if (!replaced[0]) {
+                            disposeUnretainedCallback(cb, borrowedPointer);
+                            continue;
+                        }
+                        disposeUnretainedCallback(existing, oldPointerShared);
+                    }
+                    final boolean canRunWithoutNativeData = cb instanceof ManagedBluetoothSensorDriver
                             && ((ManagedBluetoothSensorDriver) cb).canConnectWithoutDataptr();
-            if (dataptr != 0L || canRunWithoutNativeData) {
-                adoptCurrentSensorIfBlank(sensorId);
-            }
-            if (canRunWithoutNativeData) {
-                cb.connectDevice(0);
+                    if (dataptr != 0L || canRunWithoutNativeData) adoptCurrentSensorIfBlank(sensorId);
+                    // Storage alone is not permission to open a BLE connection.
+                    if (canRunWithoutNativeData && (!cb.usesBluetoothDiscovery() ||
+                            (bluetoothStarted && !SensorOwnershipRuntime.blocksLocalConnection(cb.SerialNumber)))) {
+                        cb.connectDevice(0);
+                    }
+                }
             }
         }
     }
@@ -1484,6 +1690,7 @@ public class SensorBluetooth {
                 blueone = new tk.glucodata.SensorBluetooth();
             }
             blueone.bluetoothStarted = false;
+            blueone.removeReceivers(); // a later adapter-ON broadcast must not start records-only BLE
             if (blueone.mBluetoothManager != null) {
                 blueone.stopScan(false);
             }
@@ -1975,16 +2182,20 @@ public class SensorBluetooth {
      * and drop its bond.
      */
     private int findGattCallbackIndex(String serial) {
+        return findGattCallbackIndex(gattcallbacks, serial);
+    }
+
+    private static int findGattCallbackIndex(java.util.List<SuperGattCallback> roster, String serial) {
         if (serial == null) {
             return -1;
         }
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            if (serial.equals(gattcallbacks.get(i).SerialNumber)) {
+        for (int i = 0; i < roster.size(); i++) {
+            if (serial.equals(roster.get(i).SerialNumber)) {
                 return i;
             }
         }
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            SuperGattCallback cb = gattcallbacks.get(i);
+        for (int i = 0; i < roster.size(); i++) {
+            SuperGattCallback cb = roster.get(i);
             if (callbackMatchesSensorId(cb, serial)) {
                 return i;
             }
@@ -1993,67 +2204,71 @@ public class SensorBluetooth {
     }
 
     private boolean addDevice(String str, long dataptr) {
-        {
-            if (doLog) {
-                Log.d(LOG_ID, "addDevice " + str);
+        synchronized (gattcallbacks) {
+            {
+                if (doLog) {
+                    Log.d(LOG_ID, "addDevice " + str);
+                }
+                ;
             }
             ;
-        }
-        ;
-        final int existingIndex = findGattCallbackIndex(str);
-        if (existingIndex >= 0) {
-            SuperGattCallback existing = gattcallbacks.get(existingIndex);
-            if (doLog) {
-                Log.w(LOG_ID, "addDevice dedupe existing callback for " + str);
+            final int existingIndex = findGattCallbackIndex(str);
+            if (existingIndex >= 0) {
+                SuperGattCallback existing = gattcallbacks.get(existingIndex);
+                if (doLog) {
+                    Log.w(LOG_ID, "addDevice dedupe existing callback for " + str);
+                }
+                if (dataptr != 0L) {
+                    existing.dataptr = dataptr;
+                }
+                return checkandconnect(existing, 0);
             }
+            int index = gattcallbacks.size();
             if (dataptr != 0L) {
-                existing.dataptr = dataptr;
-            }
-            return checkandconnect(existing, 0);
-        }
-        int index = gattcallbacks.size();
-        if (dataptr != 0L) {
-            SuperGattCallback cb = getGattCallback(str, dataptr);
-            // nullKAuth=false;
-            gattcallbacks.add(cb);
-            adoptCurrentSensorIfBlank(str);
-            Natives.setmaxsensors(gattcallbacks.size());
-            increasedwait = startincreasedwait;
-            if (mBluetoothManager == null) {
-                return initializeBluetooth();
+                SuperGattCallback cb = getGattCallback(str, dataptr);
+                // nullKAuth=false;
+                gattcallbacks.add(cb);
+                adoptCurrentSensorIfBlank(str);
+                Natives.setmaxsensors(gattcallbacks.size());
+                increasedwait = startincreasedwait;
+                if (mBluetoothManager == null) {
+                    return initializeBluetooth();
+                } else {
+                    addReceivers();
+                    return checkandconnect(cb, 0);
+                }
             } else {
-                addReceivers();
-                return checkandconnect(cb, 0);
+                Log.e(LOG_ID, "dataptr==0L");
             }
-        } else {
-            Log.e(LOG_ID, "dataptr==0L");
-        }
-        return false;
+            return false;
 
+        }
     }
 
     private boolean resetDevicer(long streamptr, String name) {
         if (mBluetoothManager != null)
             stopScan(false);
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            SuperGattCallback cb = gattcallbacks.get(i);
-            if (Natives.sameSensor(streamptr, cb.dataptr)) {
-                {
-                    if (doLog) {
-                        Log.d(LOG_ID, "reset free " + name);
+        synchronized (gattcallbacks) {
+            for (int i = 0; i < gattcallbacks.size(); i++) {
+                SuperGattCallback cb = gattcallbacks.get(i);
+                if (Natives.sameSensor(streamptr, cb.dataptr)) {
+                    {
+                        if (doLog) {
+                            Log.d(LOG_ID, "reset free " + name);
+                        }
+                        ;
                     }
                     ;
+                    cb.resetdataptr();
+                    cb.sensorstartmsec = Natives.getSensorStartmsec(cb.dataptr);
+                    cb.setPause(false);
+                    // NFC created a separate stream wrapper for the same native record.
+                    Natives.freedataptr(streamptr);
+                    return checkandconnect(cb, 0);
                 }
-                ;
-                cb.resetdataptr();
-                cb.sensorstartmsec = Natives.getSensorStartmsec(cb.dataptr);
-                cb.setPause(false);
-                // NFC created a separate stream wrapper for the same native record.
-                Natives.freedataptr(streamptr);
-                return checkandconnect(cb, 0);
             }
+            return addDevice(name, streamptr);
         }
-        return addDevice(name, streamptr);
     }
 
     static public boolean resetDeviceOrFree(long ptr, String name) {
@@ -2072,28 +2287,30 @@ public class SensorBluetooth {
         }
         if (mBluetoothManager != null)
             stopScan(false);
-        for (int i = 0; i < gattcallbacks.size(); i++) {
-            if (str.equals(gattcallbacks.get(i).SerialNumber)) {
+        synchronized (gattcallbacks) {
+            for (int i = 0; i < gattcallbacks.size(); i++) {
+                if (str.equals(gattcallbacks.get(i).SerialNumber)) {
+                    if (doLog) {
+                        Log.d(LOG_ID, "reset free " + str);
+                    }
+                    ;
+                    SuperGattCallback cb = gattcallbacks.get(i);
+                    ptrptr[0] = cb.resetdataptr();
+                    return checkandconnect(cb, 0);
+                }
+            }
+
+            {
                 if (doLog) {
-                    Log.d(LOG_ID, "reset free " + str);
+                    Log.d(LOG_ID, "reset add " + str);
                 }
                 ;
-                SuperGattCallback cb = gattcallbacks.get(i);
-                ptrptr[0] = cb.resetdataptr();
-                return checkandconnect(cb, 0);
-            }
-        }
-
-        {
-            if (doLog) {
-                Log.d(LOG_ID, "reset add " + str);
             }
             ;
+            final long dataptr = Natives.getdataptr(str);
+            ptrptr[0] = dataptr;
+            return addDevice(str, dataptr);
         }
-        ;
-        final long dataptr = Natives.getdataptr(str);
-        ptrptr[0] = dataptr;
-        return addDevice(str, dataptr);
     }
 
     static public boolean resetDevice(String str) {
@@ -2149,24 +2366,19 @@ public class SensorBluetooth {
         }
         ;
         if (usebluetooth) {
-            if (SensorBluetooth.blueone == null) {
-                blueone = new tk.glucodata.SensorBluetooth();
-                if (blueone != null) {
-                    if (hasSensors) {
-                        blueone.startDevices(sensors);
-                    } else {
-                        // No native BT sensors, but managed sensors (e.g. NightscoutFollower) still need initialization.
-                        blueone.addPersistedManagedCallbacks();
-                    }
-                }
+            if (SensorBluetooth.blueone == null) blueone = new tk.glucodata.SensorBluetooth();
+            final SensorBluetooth one = blueone;
+            if (!one.bluetoothStarted) {
+                // A records-only holder may already contain the entire sensor
+                // roster (or only managed BLE sensors). setDevices dedupes it;
+                // initialize then installs the adapter/bond/pairing receivers
+                // before making any new BLE connections.
+                one.startDevices(sensors);
+            } else if (hasSensors) {
+                one.connectDevices(0);
             } else {
-                if (hasSensors) {
-                    blueone.connectDevices(0);
-                } else {
-                    blueone.addPersistedManagedCallbacks();
-                }
+                one.addPersistedManagedCallbacks();
             }
-            if (blueone != null) blueone.bluetoothStarted = true;
         }
     }
 
@@ -2186,7 +2398,7 @@ public class SensorBluetooth {
 
     private void addBluetoothStateReceiver() {
         if (mBluetoothAdapterReceiver == null) {
-            mBluetoothAdapterReceiver = new BroadcastReceiver() {
+            final BroadcastReceiver receiver = new BroadcastReceiver() {
                 // private boolean wasScanning=false;
                 @SuppressLint("MissingPermission")
                 @Override
@@ -2194,6 +2406,7 @@ public class SensorBluetooth {
                     if ("android.bluetooth.adapter.action.STATE_CHANGED".equals(intent.getAction())) {
                         int intExtra = intent.getIntExtra("android.bluetooth.adapter.extra.STATE", -1);
                         if (intExtra == BluetoothAdapter.STATE_OFF) {
+                            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(false);
                             {
                                 if (doLog) {
                                     Log.v(LOG_ID, "BLUETOOTH switched OFF");
@@ -2226,6 +2439,7 @@ public class SensorBluetooth {
                             if (keepBluetooth)
                                 mBluetoothAdapter.enable();
                         } else if (intExtra == BluetoothAdapter.STATE_ON) {
+                            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(true);
                             {
                                 if (doLog) {
                                     Log.v(LOG_ID, "BLUETOOTH switched ON");
@@ -2242,15 +2456,19 @@ public class SensorBluetooth {
                     }
                 }
             };
-            Applic.app.registerReceiver(mBluetoothAdapterReceiver,
+            Applic.app.registerReceiver(receiver,
                     new IntentFilter("android.bluetooth.adapter.action.STATE_CHANGED"));
+            mBluetoothAdapterReceiver = receiver;
+            // Registration can follow a period without a receiver. Reconcile
+            // the actual adapter state even if the ON broadcast was missed.
+            SensorOwnershipRuntime.onBluetoothAdapterStateChanged(bluetoothIsEnabled());
         }
     }
 
     private BroadcastReceiver pairingRequestReceiver = null;
 
     private void addPairingRequestReceiver() {
-        removePairingRequestReceiver();
+        if (pairingRequestReceiver != null) return;
         try {
             pairingRequestReceiver = new BroadcastReceiver() {
                 @Override
@@ -2282,6 +2500,7 @@ public class SensorBluetooth {
             Applic.app.registerReceiver(pairingRequestReceiver,
                     new IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST));
         } catch (Throwable e) {
+            pairingRequestReceiver = null;
             Log.stack(LOG_ID, "registerReceiver ACTION_PAIRING_REQUEST", e);
         }
     }
@@ -2299,13 +2518,13 @@ public class SensorBluetooth {
         }
     }
 
-    private void addReceivers() {
+    private synchronized void addReceivers() {
         addBluetoothStateReceiver();
         addBondStateReceiver();
         addPairingRequestReceiver();
     }
 
-    private void removeReceivers() {
+    private synchronized void removeReceivers() {
         removeBluetoothStateReceiver();
         removeBondStateReceiver();
         removePairingRequestReceiver();
@@ -2314,7 +2533,8 @@ public class SensorBluetooth {
     private BroadcastReceiver bondStateReceiver = null;
 
     private void addBondStateReceiver() {
-        bondStateReceiver = new BroadcastReceiver() {
+        if (bondStateReceiver != null) return;
+        final BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
                 final BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
@@ -2406,7 +2626,8 @@ public class SensorBluetooth {
                 ;
             }
         };
-        Applic.app.registerReceiver(bondStateReceiver, new IntentFilter(ACTION_BOND_STATE_CHANGED));
+        Applic.app.registerReceiver(receiver, new IntentFilter(ACTION_BOND_STATE_CHANGED));
+        bondStateReceiver = receiver;
     }
 
     private void removeBondStateReceiver() {
@@ -2429,6 +2650,7 @@ public class SensorBluetooth {
             ;
         }
         ;
+        bluetoothStarted = false;
         if (!Applic.canBluetooth()) {
             Applic.missingScanPermission();
             Log.e(LOG_ID, "No Blueotooth permission");
@@ -2469,12 +2691,16 @@ public class SensorBluetooth {
                             }
                         }
                     }
-                    addReceivers();
-                    return connectToAllActiveDevices(0);
-                } else if (doLog) {
-                    Log.i(LOG_ID, "initializeBluetooth no gattcallbacks");
                 }
-                ;
+                // A successful radio initialization is not the same as a
+                // successful BLE connection. Arm receivers even for an empty
+                // roster so its first native/managed sensor can bond later.
+                addReceivers();
+                // PIN interception is optional; some platforms reject that
+                // receiver. Ordinary BLE requires adapter and bond events.
+                bluetoothStarted = mBluetoothAdapterReceiver != null && bondStateReceiver != null;
+                if (bluetoothStarted && !gattcallbacks.isEmpty())
+                    return connectToAllActiveDevices(0);
             }
         }
 

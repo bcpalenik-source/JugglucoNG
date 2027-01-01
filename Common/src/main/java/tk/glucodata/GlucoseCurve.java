@@ -129,7 +129,6 @@ static int reopennr=0;
 static   public float smallfontsize;
     Calendar cal = Calendar.getInstance();
     static final int STEPBACK = 1;
-    boolean waitnfc = false;
     static int height,width;
 
 /**
@@ -721,6 +720,7 @@ void mkmealsearch(MainActivity act) {
         var inglabel=getlabel(act,R.string.ingredient);
         var qualabel=getlabel(act,R.string.minimum);
         mealingredient=new EditText(act);
+        tk.glucodata.util.labelInput(inglabel, mealingredient);
         mealingredient.setInputType(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         mealingredient.setImeOptions(editoptions);
         mealingredient.setOnFocusChangeListener(new editUIfocus());
@@ -750,6 +750,7 @@ void mkmealsearch(MainActivity act) {
         else
             mealquantity=geteditview(act,new editclosefocus());
         mealquantity.setMinEms(3);
+        tk.glucodata.util.labelInput(qualabel, mealquantity);
         int pad= (int)(tk.glucodata.GlucoseCurve.metrics.density*5);
              inglabel.setPadding(pad,0,pad,0);
         qualabel.setPadding(pad,0,pad,0);
@@ -794,6 +795,7 @@ else {
               under= geteditview(context,focus);
     int editwidth=(int)( metrics.density*48.0);
     under.setMinWidth(editwidth);
+    under.setHint(R.string.low);
 
 
     TextView line=new TextView(context);line.setText("-");;
@@ -804,6 +806,7 @@ else {
         else
             above= geteditview(context,focus);
     above.setMinWidth(editwidth);
+    above.setHint(R.string.high);
     scansearch=new CheckBox(context); scansearch.setText(R.string.scanname);
      historysearch=new CheckBox(context); historysearch.setText(R.string.historyname);
      streamsearch=new CheckBox(context); streamsearch.setText(R.string.streamname);

@@ -4,9 +4,18 @@ import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import tk.glucodata.Applic
@@ -35,6 +44,7 @@ import tk.glucodata.drivers.ManagedSensorUiFamily
 import tk.glucodata.drivers.ManagedSensorUiSignals
 import tk.glucodata.drivers.ManagedSensorUiSnapshot
 import tk.glucodata.drivers.ManagedSensorViewModeStore
+import tk.glucodata.drivers.SensorStatusDisplay
 import tk.glucodata.drivers.anytime.AnytimeDriver
 import tk.glucodata.drivers.mq.MQBootstrapClient
 import tk.glucodata.drivers.mq.MQDriver
@@ -125,6 +135,8 @@ data class SensorInfo(
     val dexcomPairingCode: String = "",  // Dexcom G7: the 4-digit sensor code, blank = not stored
     /** Libre 2: last quality/error code reported by the sensor algorithm, 0 = none. */
     val sensorErrorCode: Int = 0,
+    val recoveryHint: String = "",
+    val keepSubtitleWhenQuiet: Boolean = false,
 ) {
     /** Get the assigned color for this sensor */
     val color: Color get() = Color(assignedColorArgb)
@@ -174,6 +186,23 @@ class SensorViewModel : ViewModel() {
 
     private val _sensors = MutableStateFlow<List<SensorInfo>>(emptyList())
     val sensors = _sensors.asStateFlow()
+
+    // Retained across tab switches so SensorsHeader draws the Previous sensors action on frame 1.
+    // A disconnect changes the registered IDs without necessarily writing a Room row.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val hasPreviousSensors: StateFlow<Boolean> = _sensors
+        .map { list -> list.map { it.serial } }
+        .distinctUntilChanged()
+        .flatMapLatest {
+            val app = Applic.app ?: return@flatMapLatest flowOf(false)
+            tk.glucodata.data.HistoryRepository(app).hasPreviousSensors()
+        }
+        .onEach { tk.glucodata.data.PreviousSensors.updateLastKnownAvailable(it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = tk.glucodata.data.PreviousSensors.lastKnownAvailable,
+        )
 
     // Polling job - only active when screen is visible
     private var pollingJob: Job? = null
@@ -472,7 +501,7 @@ class SensorViewModel : ViewModel() {
         val isSibionics = snapshot.uiFamily == ManagedSensorUiFamily.SIBIONICS
         val isSibionics2 = isSibionics && snapshot.vendorModel.equals("Sibionics 2", ignoreCase = true)
         val detailsConnectionStatus = if (snapshot.showConnectionStatusInDetails) {
-            snapshot.connectionStatus
+            SensorStatusDisplay.localize(Applic.app, snapshot.connectionStatus)
         } else {
             ""
         }
@@ -528,10 +557,15 @@ class SensorViewModel : ViewModel() {
             supportsClearCalibration = snapshot.supportsClearCalibration,
             sensorDetailTelemetry = snapshot.sensorDetailTelemetry,
             factoryCalibrationInstalled = snapshot.factoryCalibrationInstalled,
-            detailedStatus = handoffStatus ?: snapshot.subtitleStatus.ifBlank {
-                snapshot.detailedStatus.ifBlank { snapshot.connectionStatus }
-            },
+            detailedStatus = handoffStatus ?: SensorStatusDisplay.localize(
+                Applic.app,
+                snapshot.subtitleStatus.ifBlank {
+                    snapshot.detailedStatus.ifBlank { snapshot.connectionStatus }
+                },
+            ),
             isActive = snapshot.isActive,
+            keepSubtitleWhenQuiet = handoffStatus == null && snapshot.keepSubtitleWhenQuiet,
+            recoveryHint = if (handoffStatus == null) snapshot.recoveryHint else "",
             isVendorPaired = snapshot.isVendorPaired,
             vendorCalibrations = vendorCalibrations,
             isVendorConnected = snapshot.isVendorConnected,
@@ -610,9 +644,13 @@ class SensorViewModel : ViewModel() {
                         mapManagedSensorInfo(snapshot)
                     } else {
                         // LEGACY NATIVE SENSOR LOGIC
-                        val officialEndMs = Natives.getSensorEndTime(gatt.dataptr, true)
-                        val expectedEndMs = Natives.getSensorEndTime(gatt.dataptr, false)
-                        val startMs = Natives.getSensorStartmsec(gatt.dataptr)
+                        val nativePresentation = runCatching {
+                            if (gatt.dataptr != 0L) Natives.getSensorUiSnapshotFromDataPtr(gatt.dataptr)
+                            else Natives.getSensorUiSnapshot(gatt.SerialNumber)
+                        }.getOrNull()
+                        val officialEndMs = nativePresentation?.getOrNull(4) ?: Natives.getSensorEndTime(gatt.dataptr, true)
+                        val expectedEndMs = nativePresentation?.getOrNull(3) ?: Natives.getSensorEndTime(gatt.dataptr, false)
+                        val startMs = nativePresentation?.getOrNull(2) ?: Natives.getSensorStartmsec(gatt.dataptr)
                         val nativeViewMode = Natives.getViewMode(gatt.dataptr)
                         var autoResetDays = Natives.getAutoResetDays(gatt.dataptr)
                         val isSi2 = Natives.isSibionics2(gatt.dataptr)
@@ -630,7 +668,8 @@ class SensorViewModel : ViewModel() {
                         // record this phone never paired with is not evidence of anything,
                         // so it claims nothing rather than claiming wrongly.
                         val nativeFamily = ManagedSensorUiFamily.fromNativeCode(
-                            runCatching { Natives.getSensorManagedFamily(gatt.dataptr) }.getOrDefault(0)
+                            nativePresentation?.getOrNull(7)?.takeIf { it > 0L }?.toInt()
+                                ?: runCatching { Natives.getSensorManagedFamily(gatt.dataptr) }.getOrDefault(0)
                         )
                         val mirrored = tk.glucodata.CloneSensorRegistry.isCloneSensor(gatt.SerialNumber) ||
                             (gatt.mActiveDeviceAddress == null && !gatt.hasLocallyConnectedGatt())
@@ -694,17 +733,8 @@ class SensorViewModel : ViewModel() {
                         // only shown in the timestamped "Last BLE error" detail row.
                         val bleStatusOutdated = SensorBluetooth.connectionStatusOutdated(gatt)
 
-                        fun mapBleStatus(status: String): String = when {
-                            status == "Status=133" -> tk.glucodata.Applic.app.getString(tk.glucodata.R.string.status_connection_failed)
-                            status.startsWith("Status=") ->
-                                tk.glucodata.Applic.app.getString(tk.glucodata.R.string.status_disconnected) +
-                                    " (" + status.removePrefix("Status=") + ")"
-                            // Literals written by the GATT callbacks, localized at
-                            // display time (they double as state markers in code).
-                            status == "Loss of signal" -> tk.glucodata.Applic.app.getString(tk.glucodata.R.string.lossofsignal)
-                            status == "resetdataptr" -> tk.glucodata.Applic.app.getString(tk.glucodata.R.string.status_disconnected)
-                            else -> status
-                        }
+                        fun mapBleStatus(status: String): String =
+                            SensorStatusDisplay.localize(tk.glucodata.Applic.app, status)
 
                         fun mapNativeStatus(status: String): String =
                             when (classifyLegacySensorStatus(status)) {
@@ -909,14 +939,26 @@ class SensorViewModel : ViewModel() {
         }
     }
 
-    fun setSibionicsAlgorithmMode(serial: String, mode: Int) {
-        val gatt = findGatt(serial) ?: return
-        if (gatt is ManagedSensorMaintenanceDriver && gatt.supportsCustomAlgorithm()) {
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val success = runCatching { gatt.setCustomAlgorithmMode(mode) }.getOrDefault(false)
-                android.util.Log.i("SensorVM", "Managed Sibionics algorithm mode=$mode result=$success serial=$serial")
-                refreshSensors()
+    fun setSibionicsAlgorithmMode(serial: String, mode: Int, onFinished: (Boolean) -> Unit) {
+        val gatt = findGatt(serial)
+        if (gatt !is ManagedSensorMaintenanceDriver || !gatt.supportsCustomAlgorithm()) {
+            onFinished(false)
+            return
+        }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val success = runCatching { gatt.setCustomAlgorithmMode(mode) }.getOrDefault(false)
+            val blocked = !success && gatt is tk.glucodata.drivers.sibionics.SibionicsBleManager &&
+                runCatching { gatt.isWatchAlgorithmSwitchBlocked(mode) }.getOrDefault(false)
+            android.util.Log.i("SensorVM", "Managed Sibionics algorithm mode=$mode result=$success serial=$serial")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onFinished(success)
+                if (blocked) {
+                    android.widget.Toast.makeText(
+                        Applic.app, tk.glucodata.R.string.sibionics_v3_return_to_phone, android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
+            refreshSensors()
         }
     }
 

@@ -1000,6 +1000,10 @@ extern "C" JNIEXPORT jlong JNICALL fromjava(getdataptr)(JNIEnv *env, jclass cl,
   if (!managedDirectStreamId) {
     managedDirectStreamId = isManagedDirectStreamSensorId(env, sensor_chars);
   }
+  if (!managedDirectStreamId && sens->getinfo() &&
+      (sens->getinfo()->managedFamilyCode() != 0 || sens->isMirrorShell())) {
+    managedDirectStreamId = true;
+  }
   if (managedDirectStreamId) {
     seedDirectStreamStateIfMissing(sens, time(nullptr));
     data = makeStreamData();
@@ -1231,28 +1235,108 @@ fromjava(getSensorStatusByName)(JNIEnv *envin, jclass cl, jstring jsensor) {
     return envin->NewStringUTF("");
   return envin->NewStringUTF(getsensortext(usedhist).data());
 }
-extern "C" JNIEXPORT jlongArray JNICALL
-fromjava(getSensorUiSnapshot)(JNIEnv *env, jclass cl, jstring jsensor) {
-  const SensorGlucoseData *sens = findSensorByName(env, jsensor);
+static jlongArray sensorUiSnapshot(JNIEnv *env, const SensorGlucoseData *sens) {
   if (!sens) {
     return nullptr;
   }
   const auto *info = sens->getinfo();
   // [5] is the managed driver family: the kind in [0] is Libre 2 by
   // elimination for every shell a Kotlin driver writes into.
-  const jlong values[6]{
+  // [6] is the persisted managed-driver wear duration in minutes, not
+  // the generic native end-time estimate or the size of the poll store.
+  // [2..4] may be exact source presentation dates, independent of the
+  // stored poll grid. [7] is presentation-only family; [5..6] retain their
+  // native driver/ownership meanings even for an unstamped mirror shell.
+  const auto lifecycle = sens->managedPresentationLifecycle();
+  const jlong values[8]{
       static_cast<jlong>(sensorKindForUi(sens)),
       static_cast<jlong>(info ? info->viewMode : 0),
-      static_cast<jlong>(sens->getstarttime()) * 1000LL,
-      static_cast<jlong>(sens->expectedEndTime()) * 1000LL,
-      static_cast<jlong>(sens->officialendtime()) * 1000LL,
-      static_cast<jlong>(info ? info->managedFamilyCode() : 0)};
-  jlongArray result = env->NewLongArray(6);
+      static_cast<jlong>(lifecycle ? lifecycle->startSec : sens->getstarttime()) * 1000LL,
+      static_cast<jlong>(lifecycle ? lifecycle->expectedEndSec : sens->expectedEndTime()) * 1000LL,
+      static_cast<jlong>(lifecycle ? lifecycle->officialEndSec : sens->officialendtime()) * 1000LL,
+      static_cast<jlong>(info ? info->managedFamilyCode() : 0),
+      static_cast<jlong>(info && info->managedFamilyCode() ? info->wearduration2 : 0),
+      static_cast<jlong>(lifecycle ? lifecycle->family() : 0)};
+  jlongArray result = env->NewLongArray(8);
   if (!result) {
     return nullptr;
   }
-  env->SetLongArrayRegion(result, 0, 6, values);
+  env->SetLongArrayRegion(result, 0, 8, values);
   return result;
+}
+
+extern "C" JNIEXPORT jlongArray JNICALL
+fromjava(getSensorUiSnapshot)(JNIEnv *env, jclass, jstring jsensor) {
+  return sensorUiSnapshot(env, findSensorByName(env, jsensor));
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+fromjava(getSensorUiSnapshotFromDataPtr)(JNIEnv *env, jclass, jlong dataptr) {
+  const auto *data = reinterpret_cast<const streamdata *>(dataptr);
+  return sensorUiSnapshot(env, data ? data->hist : nullptr);
+}
+
+// Read-only proof used before retiring a generic BLE wrapper after managed setup.
+extern "C" JNIEXPORT jboolean JNICALL fromjava(isManagedMirrorPlaceholder)(
+    JNIEnv *, jclass, jlong dataptr, jint family) {
+  const std::lock_guard<std::recursive_mutex> reading(SensorGlucoseData::pollWriteMutex());
+  const auto *data = reinterpret_cast<const streamdata *>(dataptr);
+  const auto *hist = data ? data->hist : nullptr;
+  if (!hist || !hist->supportsManagedPresentationLifecycle(family)) return JNI_FALSE;
+  const auto lifecycle = hist->managedPresentationLifecycle();
+  return !lifecycle || lifecycle->family() == family;
+}
+
+// Only exact native names: a short alias may match several physical sensors.
+extern "C" JNIEXPORT jboolean JNICALL fromjava(setManagedPresentationLifecycle)(
+    JNIEnv *env, jclass, jstring serial, jint family, jlong startMs,
+    jlong officialEndMs, jlong expectedEndMs) {
+  const auto record = ManagedPresentationLifecycle::fromMillis(family, startMs, officialEndMs, expectedEndMs);
+  if (!record || !serial || !sensors) return false;
+  const char *name = env->GetStringUTFChars(serial, nullptr);
+  if (!name) return false;
+  auto *sens = sensors->getSensorData(name);
+  env->ReleaseStringUTFChars(serial, name);
+  return sens && !sens->error() && sens->setManagedPresentationLifecycle(*record);
+}
+
+extern "C" JNIEXPORT void JNICALL fromjava(clearManagedPresentationLifecycle)(
+    JNIEnv *env, jclass, jstring serial) {
+  if (!serial || !sensors) return;
+  const char *name = env->GetStringUTFChars(serial, nullptr);
+  if (!name) return;
+  auto *sens = sensors->getSensorData(name);
+  env->ReleaseStringUTFChars(serial, name);
+  if (sens && !sens->error()) sens->clearManagedPresentationLifecycle();
+}
+
+// A history shell can look like Libre 2 by elimination. Test for real,
+// family-specific provisioning without exposing any pairing material to Java.
+extern "C" JNIEXPORT jint JNICALL fromjava(wearNativeSetupKind)(
+    JNIEnv *env, jclass, jstring jsensor) {
+  const auto *hist = findSensorByName(env, jsensor);
+  if (!hist || hist->error() || !hist->getinfo() || hist->sensorIndex < 0 ||
+      sensors->getsensor(hist->sensorIndex)->finished)
+    return 0;
+  const auto *info = hist->getinfo();
+  if (info->managedFamilyCode() || hist->isMirrorShell()) return 0;
+  if (hist->isAir()) {
+    const auto &pin = info->airData.pinCode;
+    return std::all_of(std::begin(pin), std::end(pin),
+                       [](char c) { return c >= 0x20 && c <= 0x7e; })
+        ? careSensAirKind : 0;
+  }
+  // An explicit local scan of an existing history shell sets the family
+  // and scan time but need not copy the full QR again. Pairing is local.
+  if (hist->isAccuChek()) return info->lastscantime != 0 ? 0x20 : 0;
+  if (hist->isSibionics())
+    return info->siIdlen > 0 && info->siIdlen <= sizeof(info->siId) ? 0x10 : 0;
+  if (hist->isLibre2() && hist->hasLibrePatchInfo() && hist->hasbluetooth() &&
+      hist->streamingIsEnabled() == 1) {
+    if (hist->getsensorgen() != 2) return 2;
+    const auto auth = info->getauth();
+    if (std::any_of(auth.begin(), auth.end(), [](auto byte) { return byte != 0; })) return 2;
+  }
+  return 0;
 }
 
 extern "C" JNIEXPORT jlong JNICALL fromjava(getWearStreamOrigin)(
@@ -1761,22 +1845,27 @@ static bool storeGlucoseStreamSample(SensorGlucoseData *hist, const char *sensor
                                              mgVal, timestamp, primaryIsResolved);
   // Persist before the sample, under the same lock as peer imports. A process
   // restart or temporary disconnect must not turn local history into peer data.
-  if (localSource && !hist->wearHistoryOrigin.markLocal(hist->getsensordir())) {
-    LOGGER("cannot persist local Wear history provenance for %s\n", sensorId);
-    return false;
+  if (localSource) {
+    const bool hadExistingSamples = hist->pollcount() > 0;
+    if (!hist->wearHistoryOrigin.markLocal(hist->getsensordir(),
+                                           static_cast<uint32_t>(timestamp),
+                                           hadExistingSamples)) {
+      LOGGER("cannot persist local Wear history provenance for %s\n", sensorId);
+      return false;
+    }
   }
   const bool stored =
       dexslots ? (quiet ? hist->savepollallIDsQuiet<300>(
                               timestamp, lifeCount, storedGlucose, trend, change,
-                              preservedRaw, preservedTemp)
+                              preservedRaw, preservedTemp, localSource)
                         : hist->savepollallIDs<300>(timestamp, lifeCount,
                                                     storedGlucose, trend, change,
-                                                    preservedRaw, preservedTemp))
+                                                    preservedRaw, preservedTemp, localSource))
       : quiet ? hist->savepollallIDsQuiet<60>(timestamp, lifeCount, storedGlucose,
                                               trend, change, preservedRaw,
-                                              preservedTemp)
+                                              preservedTemp, localSource)
               : hist->savepollallIDs<60>(timestamp, lifeCount, storedGlucose, trend,
-                                         change, preservedRaw, preservedTemp);
+                                         change, preservedRaw, preservedTemp, localSource);
   if (stored && recordWearPrecision && (autoMgdl10 > 0 || rawMgdl10 > 0)) {
     hist->wearSyncedPrecision.set(hist->getsensordir(),
                                   hist->pollStorageCapacity(), lifeCount,
@@ -1823,11 +1912,12 @@ static bool addGlucoseStreamInternal(JNIEnv *env, jlong timestamp, jfloat glucos
 #endif
   if (timestamp > 0) {
     if (SensorGlucoseData *hist = ensureDirectStreamShellForId(str, 0)) {
+      const bool hadPolls = hist->pollcount() > 0;
       seedDirectStreamStateIfMissing(hist, timestamp);
       stored = storeGlucoseStreamSample(
           hist, str, timestamp, glucose, rawGlucose, temperatureC,
           overwriteRaw, overwriteTemp, false, nullptr, false, false, localSource);
-      if (stored)
+      if (stored && !hadPolls)
         setstreaming(hist);
     }
   }
@@ -1926,7 +2016,8 @@ static jint addGlucoseStreamBatchWithRawTempInternal(
     JNIEnv *env, jlongArray timestamps, jfloatArray glucoses,
     jfloatArray raws, jfloatArray temperatures, jstring sensorId, bool primaryIsResolved,
     bool wearPeerImport = false, bool forceOnlyMissing = false,
-    jintArray trends = nullptr, jlong sourceOrigin = 0, bool repairOnly = false) {
+    jintArray trends = nullptr, jlong sourceOrigin = 0, bool repairOnly = false,
+    bool *companionTerminalCommitted = nullptr, bool authoritativeRebuild = false) {
   if (!sensors || !timestamps || !glucoses || !raws || !temperatures ||
       !sensorId)
     return 0;
@@ -2041,6 +2132,7 @@ static jint addGlucoseStreamBatchWithRawTempInternal(
     hist = ensureDirectStreamShellForId(str, 0);
   }
   if (hist) {
+    const bool hadPolls = hist->pollcount() > 0;
     if (!protectLocalHistory)
       seedDirectStreamStateIfMissing(hist, firstTimestamp);
     int rewindFrom = -1;
@@ -2049,19 +2141,30 @@ static jint addGlucoseStreamBatchWithRawTempInternal(
       // origin cannot be represented without remapping existing samples.
       if (wearPeerImport && timeValues[index] < hist->getstarttime())
         continue;
+      const bool onlyMissingForSample = repairOnly ||
+          (protectLocalHistory &&
+           !(authoritativeRebuild &&
+             hist->wearHistoryOrigin.allowsAuthoritativeRebuildAt(
+                 hist->getsensordir(), static_cast<uint32_t>(timeValues[index]),
+                 hist->getstarttime(), hist->isDexcom() ? 300u : 60u)));
       if (storeGlucoseStreamSample(
               hist, str, timeValues[index], glucoseValues[index],
               rawValues[index], temperatureValues[index], true, true, true,
-              &rewindFrom, primaryIsResolved, protectLocalHistory || repairOnly, localSource,
+              &rewindFrom, primaryIsResolved, onlyMissingForSample, localSource,
               trends ? trendValues[index] : 0, recordWearPrecision)) {
         ++stored;
+        // The authorized exact final live row must actually survive storage as
+        // the terminal row, under the same lock as all peer/local writes.
+        if (companionTerminalCommitted && wearPeerImport && !forceOnlyMissing && !repairOnly &&
+            index == count - 1)
+          *companionTerminalCommitted = hist->noteWearCloneCompanionCommit(static_cast<uint32_t>(timeValues[index]));
       }
     }
     if (rewindFrom >= 0 && backup) {
       hist->backstream(rewindFrom);
       hist->backhistory(rewindFrom);
     }
-    if (stored > 0 && !protectLocalHistory)
+    if (stored > 0 && !protectLocalHistory && !hadPolls)
       setstreaming(hist);
     if (!protectLocalHistory && !repairOnly && stored < count) {
       LOGGER("native mirror %s stored=%d/%d start=%u polls=%d capacity=%zu\n",
@@ -2085,6 +2188,26 @@ extern "C" JNIEXPORT jint JNICALL fromjava(importWearGlucoseStreamBatchWithRawTe
   return addGlucoseStreamBatchWithRawTempInternal(env, timestamps, glucoses, raws,
                                                  temperatures, sensorId, false, true, localOwner,
                                                  nullptr, sourceOrigin, repairOnly);
+}
+
+extern "C" JNIEXPORT jint JNICALL fromjava(importWearAuthoritativeRebuildWithRawTemp)(
+    JNIEnv *env, jclass, jlongArray timestamps, jfloatArray glucoses,
+    jfloatArray raws, jfloatArray temperatures, jstring sensorId, jboolean localOwner,
+    jlong sourceOrigin) {
+  return addGlucoseStreamBatchWithRawTempInternal(env, timestamps, glucoses, raws,
+                                                 temperatures, sensorId, false, true, localOwner,
+                                                 nullptr, sourceOrigin, false, nullptr, true);
+}
+
+extern "C" JNIEXPORT jlong JNICALL fromjava(importWearCompanionLiveTail)(
+    JNIEnv *env, jclass, jlongArray timestamps, jfloatArray glucoses,
+    jfloatArray raws, jfloatArray temperatures, jstring sensorId, jlong sourceOrigin) {
+  bool terminalCommitted = false;
+  const jint stored = addGlucoseStreamBatchWithRawTempInternal(env, timestamps, glucoses, raws,
+      temperatures, sensorId, false, true, false, nullptr, sourceOrigin, false, &terminalCommitted);
+  // Upper word: exact terminal successfully committed by THIS import. Lower
+  // word: ordinary count, which can be positive for only historical holes.
+  return (static_cast<jlong>(terminalCommitted) << 32) | static_cast<uint32_t>(stored);
 }
 
 extern "C" JNIEXPORT jint JNICALL fromjava(addGlucoseStreamBatchWithRawTemp)(
@@ -2280,9 +2403,12 @@ extern "C" JNIEXPORT jint JNICALL fromjava(getSensorStreamCapacity)(
   if (!sensors || !sensorId) return 0;
   const char *str = env->GetStringUTFChars(sensorId, nullptr);
   if (!str) return 0;
-  const int index = sensors->sensorindex(str);
+  // Use the writer's lookup order. Managed callbacks can pass the native
+  // short name returned by activeSensors(), not just the full directory name.
+  auto *hist = sensors->getSensorData(str);
+  if (!hist)
+    hist = sensors->gethistshort(str);
   env->ReleaseStringUTFChars(sensorId, str);
-  auto *hist = index >= 0 ? sensors->getSensorData(index) : nullptr;
   return hist && !hist->error() ? static_cast<jint>(hist->pollStorageCapacity()) : 0;
 }
 
@@ -2379,7 +2505,7 @@ fromjava(addRawGlucoseStream)(JNIEnv *env, jclass cl, jlong timestamp,
                                                    preserved.getmgdL(), timestamp,
                                                    preserved.hasResolvedGlucose());
         hist->savepollallIDs<60>(timestamp, lifeCount, preservedAuto, 0, change,
-                                 rawVal, preservedTemp);
+                                 rawVal, preservedTemp, false);
         if (backup) {
           // See addGlucoseStream(): raw-lane rewrites need the same mirror
           // resend range so follower Room data can be corrected too.

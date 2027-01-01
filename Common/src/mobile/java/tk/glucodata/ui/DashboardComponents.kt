@@ -4,8 +4,12 @@ import tk.glucodata.ui.util.readableOn
 import tk.glucodata.ui.util.semanticReadableOn
 import tk.glucodata.ui.util.DashboardMutedContrastFloor
 import android.view.HapticFeedbackConstants
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
@@ -253,7 +257,8 @@ internal fun DashboardCombinedHeader(
     currentDay: Int = 0,
     history: List<GlucosePoint> = emptyList(),
     calibratedValue: Float? = null,
-    currentSnapshot: CurrentDisplaySource.Snapshot? = null,
+    currentReading: CurrentDisplaySource.ResolvedReading? = null,
+    allowFallbackResolve: Boolean = true,
     dataState: DisplayDataState.Status? = null,
     isMmol: Boolean,
     targetLow: Float = fallbackLowThreshold(isMmol),
@@ -304,6 +309,7 @@ internal fun DashboardCombinedHeader(
     // The arrow and Δ describe the shown value, so they end at its reading. With Fewer
     // readings on the current value, that is the last completed interval's reading, older
     // than the newest stored one; readings after it must not move the arrow or the Δ.
+    val currentSnapshot = currentReading?.snapshot
     val movementHistory = remember(history, currentSnapshot?.timeMillis) {
         val shownAt = currentSnapshot?.timeMillis
         if (shownAt == null || (history.lastOrNull()?.timestamp ?: Long.MIN_VALUE) <= shownAt) {
@@ -328,20 +334,6 @@ internal fun DashboardCombinedHeader(
         } else {
             tk.glucodata.logic.TrendEngine.TrendResult(tk.glucodata.logic.TrendEngine.TrendState.Unknown, 0f, 0f, 0f, 0f)
         }
-    }
-    // Signed change over the selected interval — a raw
-    // number to sanity-check the estimated arrow against. Same computation as
-    // the per-row deltas in the readings list, anchored at the newest point.
-    val heroDeltaText = if (showDelta) {
-        remember(movementHistory, isMmol, deltaIntervalMinutes, viewMode) {
-            movementHistory.lastOrNull()?.let { newest ->
-                readingDeltaTexts(listOf(newest.timestamp), movementHistory, isMmol, deltaIntervalMinutes,
-                    useRaw = viewMode == 1 || viewMode == 3)
-                    .first()
-            }
-        }
-    } else {
-        null
     }
     val adaptiveMetrics = rememberAdaptiveWindowMetrics()
     val isLandscape = adaptiveMetrics.isLandscape
@@ -401,12 +393,17 @@ internal fun DashboardCombinedHeader(
 
     // 1. Resolve Values using shared logic (with calibration if active)
     val refreshRevision by UiRefreshBus.revision.collectAsStateWithLifecycle(initialValue = 0L)
-    val resolvedCurrentSnapshot = currentSnapshot ?: remember(refreshRevision, sensorName, currentGlucose, currentRate, latestPoint?.timestamp, viewMode) {
-        CurrentDisplaySource.resolveCurrent(
-            maxAgeMillis = Notify.glucosetimeout,
-            preferredSensorId = sensorName.ifBlank { null }
-        )
+    val resolvedReading = currentReading ?: if (allowFallbackResolve) {
+        remember(refreshRevision, sensorName, currentGlucose, currentRate, latestPoint?.timestamp, viewMode) {
+            CurrentDisplaySource.resolveCurrentReading(
+                maxAgeMillis = Notify.glucosetimeout,
+                preferredSensorId = sensorName.ifBlank { null }
+            )
+        }
+    } else {
+        null
     }
+    val resolvedCurrentSnapshot = resolvedReading?.snapshot
     val sensorPresent = sensorName.isNotBlank() || activeSensors.isNotEmpty()
     val sensorDisplayName = remember(refreshRevision, sensorName) {
         tk.glucodata.drivers.icanhealth.ICanHealthRegistry.boxSerialFor(tk.glucodata.Applic.app, sensorName)
@@ -447,6 +444,16 @@ internal fun DashboardCombinedHeader(
             }
         }
     }
+
+    val heroDeltaText = if (showDelta && dvs != null) {
+        val revision by tk.glucodata.data.calibration.CalibrationManager.revision.collectAsStateWithLifecycle()
+        remember(history, resolvedReading, latestPoint, dvs.primaryValue, sensorName, revision, isMmol, deltaIntervalMinutes, viewMode) {
+            heroReadingDelta(
+                resolvedReading, history, latestPoint, dvs.primaryValue,
+                sensorName, isMmol, deltaIntervalMinutes, viewMode
+            )?.text
+        }
+    } else null
 
     // Only while the reading is fresh: past the display timeout the counter would
     // grow unbounded ("143m") in a card that is ~90dp of content, and the row
@@ -1945,22 +1952,26 @@ internal fun CustomCalendarIcon(
     modifier: Modifier = Modifier,
     currentDay: Int = 0
 ) {
-    // 1. Subtle Idle "Breathing" Flip (0 -> -6 -> 0)
-    val infiniteTransition = rememberInfiniteTransition(label = "CalendarFlip")
-    val subtleFlip = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = androidx.compose.animation.core.keyframes {
-                durationMillis = 8000 // Occasional flip
-                0f at 0
-                -8f at 200 using androidx.compose.animation.core.EaseOut // Flip up
-                0f at 500 using androidx.compose.animation.core.EaseIn   // Settle
-                0f at 8000
+    // 1. Subtle Idle "Breathing" Flip (0 -> -8 -> 0 every 8s).
+    // Sleep with delay() between flips instead of rememberInfiniteTransition so Choreographer
+    // can go idle for the 7.5s flat interval instead of waking up every vsync.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val subtleFlip = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                subtleFlip.animateTo(
+                    targetValue = -8f,
+                    animationSpec = tween(200, easing = androidx.compose.animation.core.EaseOut)
+                )
+                subtleFlip.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(300, easing = androidx.compose.animation.core.EaseIn)
+                )
+                kotlinx.coroutines.delay(7500L)
             }
-        ),
-        label = "CalendarPageFlip"
-    )
+        }
+    }
 
     // 2. Prominent "Day Change" Flip (Triggered by currentDay or hero scroll-back reveal)
     // 0 -> -25 -> 0 (Big Nod)
@@ -2061,20 +2072,26 @@ internal fun AnimatedHourglassIcon(
     modifier: Modifier = Modifier,
     cycleDuration: Int = 10000
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "HourglassFlip")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 180f,
-        animationSpec = infiniteRepeatable(
-            animation = androidx.compose.animation.core.keyframes {
-                durationMillis = cycleDuration
-                0f at 0
-                180f at (cycleDuration * 0.4f).toInt() using androidx.compose.animation.core.EaseInOut
-                180f at cycleDuration
-            }
-        ),
-        label = "HourglassRotation"
-    )
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    val rotation = if (lifecycleState.isAtLeast(Lifecycle.State.STARTED)) {
+        val infiniteTransition = rememberInfiniteTransition(label = "HourglassFlip")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 180f,
+            animationSpec = infiniteRepeatable(
+                animation = androidx.compose.animation.core.keyframes {
+                    durationMillis = cycleDuration
+                    0f at 0
+                    180f at (cycleDuration * 0.4f).toInt() using androidx.compose.animation.core.EaseInOut
+                    180f at cycleDuration
+                }
+            ),
+            label = "HourglassRotation"
+        ).value
+    } else {
+        0f
+    }
 
     Icon(
         imageVector = Symbols.HourglassEmptyFilled,
@@ -2650,7 +2667,10 @@ fun SignalQualityIndicator(
     // Pulse for medium noise and up, shake for heavy. Both are created only once their
     // threshold is crossed (a clean signal, the common case, runs no animation at all), and
     // both are read inside graphicsLayer so a frame redraws the glyph instead of recomposing.
-    val pulses = noiseLevel >= 25f
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    val isLifecycleStarted = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val pulses = noiseLevel >= 25f && isLifecycleStarted
     val shakes = noiseLevel >= 60f
 
     val pulseScale = if (pulses) {
@@ -2671,20 +2691,22 @@ fun SignalQualityIndicator(
     // rather than continuously: enough to catch the eye, without a glyph that never stops
     // moving on the screen people look at most.
     val shakeRotation = remember { Animatable(0f) }
-    LaunchedEffect(shakes) {
+    LaunchedEffect(shakes, lifecycleOwner) {
         if (!shakes) {
             shakeRotation.snapTo(0f)
             return@LaunchedEffect
         }
-        while (true) {
-            repeat(SIGNAL_SHAKE_SWINGS) { swing ->
-                shakeRotation.animateTo(
-                    targetValue = if (swing % 2 == 0) SIGNAL_SHAKE_DEGREES else -SIGNAL_SHAKE_DEGREES,
-                    animationSpec = tween(durationMillis = SIGNAL_SHAKE_SWING_MS, easing = LinearEasing)
-                )
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                repeat(SIGNAL_SHAKE_SWINGS) { swing ->
+                    shakeRotation.animateTo(
+                        targetValue = if (swing % 2 == 0) SIGNAL_SHAKE_DEGREES else -SIGNAL_SHAKE_DEGREES,
+                        animationSpec = tween(durationMillis = SIGNAL_SHAKE_SWING_MS, easing = LinearEasing)
+                    )
+                }
+                shakeRotation.animateTo(0f, tween(durationMillis = SIGNAL_SHAKE_SWING_MS, easing = LinearEasing))
+                delay(SIGNAL_SHAKE_REST_MS)
             }
-            shakeRotation.animateTo(0f, tween(durationMillis = SIGNAL_SHAKE_SWING_MS, easing = LinearEasing))
-            delay(SIGNAL_SHAKE_REST_MS)
         }
     }
 

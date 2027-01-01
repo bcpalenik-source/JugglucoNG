@@ -42,6 +42,7 @@ import tk.glucodata.HistoryReplaceOutcome
 import tk.glucodata.HistoryRepositoryAccess
 import tk.glucodata.HistorySyncAccess
 import tk.glucodata.Log
+import tk.glucodata.alerts.AlertRuntimeManager
 import tk.glucodata.logd
 import tk.glucodata.logi
 import tk.glucodata.Natives
@@ -305,6 +306,7 @@ class ICanHealthBleManager(
         val sequence: Int,
         val anchorSequence: Int,
         val anchorTimeMs: Long,
+        val alternatePhaseOffsetMs: Long,
         val startMs: Long,
         val endMs: Long,
         val edge: MissingHistoryEdge?,
@@ -357,6 +359,8 @@ class ICanHealthBleManager(
     private var calibrationAckTimeout: Runnable? = null
     @Volatile private var viewModeValue = 0
     @Volatile private var viewModeInitialized = false
+    // Live packets and recovered history write the pair from different threads. Leaf lock.
+    private val currentReadingLock = Any()
     @Volatile private var latestDriverGlucoseMgdl = Float.NaN
     @Volatile private var latestDriverReadingTimestampMs = 0L
     @Volatile private var mirrorHistoryMergeScheduled = false
@@ -1084,8 +1088,9 @@ class ICanHealthBleManager(
     }
 
     override fun getCurrentSnapshot(maxAgeMillis: Long): ICanHealthCurrentSnapshot? {
-        val timestampMs = latestDriverReadingTimestampMs
-        val glucoseMgdl = latestDriverGlucoseMgdl
+        val (timestampMs, glucoseMgdl) = synchronized(currentReadingLock) {
+            latestDriverReadingTimestampMs to latestDriverGlucoseMgdl
+        }
         if (timestampMs <= 0L || !glucoseMgdl.isFinite() || glucoseMgdl <= 0f) {
             return null
         }
@@ -1475,6 +1480,19 @@ class ICanHealthBleManager(
         clearSoftDisconnectState()
         if (phase == Phase.IDLE && mBluetoothGatt == null) {
             setUiStatus(UiStatusKind.NONE)
+        }
+    }
+
+    @Synchronized
+    override fun disconnect() {
+        // Ownership release pauses the driver before disconnecting. A
+        // paused callback ignores Android's disconnect completion, so waiting
+        // for it would leave the old GATT and STREAMING phase behind.
+        if (stop) {
+            close()
+            setUiStatus(UiStatusKind.NONE)
+        } else {
+            super.disconnect()
         }
     }
 
@@ -3872,9 +3890,21 @@ class ICanHealthBleManager(
             (sessionStartEpochMs + readingIntervalMs()..start - MAX_SESSION_TIMELINE_SEQUENCE_DRIFT_MS)
                 .takeUnless { it.isEmpty() }
         } else null
+        // A plausible persisted edge and a valid session clock establish two
+        // known phases. Don't accept arbitrary >1-minute-off-grid storage rows.
+        val alternatePhaseOffsetMs = if (interval >= 3 && !capped && !historyRepairTransfer &&
+            launcherState != ICanHealthConstants.LAUNCHER_STATE_ENDED &&
+            anchorSequence == persistedCoveredSequence && anchorSequence in interval..currentSequenceNumber &&
+            sessionTimelineMatchesSequenceCounter(nowMs)
+        ) ICanHealthHistoryPolicy.sparseAlternatePhaseOffsetMs(
+            interval, sessionStartEpochMs + anchorSequence * SEQUENCE_UNIT_MS, cadenceAnchor,
+        ) else 0L
+        // The other phase may hold the current sequence just past its minute.
+        val coverageEndSlackMs = if (alternatePhaseOffsetMs > 0L) ICanHealthHistoryPolicy.SPARSE_PHASE_TOLERANCE_MS
+            else SEQUENCE_UNIT_MS - 1
         val query = HistoryCoverageQuery(
-            owner, SerialNumber, interval, currentSequenceNumber, anchorSequence, cadenceAnchor, start,
-            anchor + SEQUENCE_UNIT_MS - 1, edge, legacySkewedEdgeTimestampMs, earlyRowsWindow, capped,
+            owner, SerialNumber, interval, currentSequenceNumber, anchorSequence, cadenceAnchor, alternatePhaseOffsetMs, start,
+            anchor + coverageEndSlackMs, edge, legacySkewedEdgeTimestampMs, earlyRowsWindow, capped,
             !capped && firstLiveHistoryMinutes != null &&
                 (persistedCoveredSequence < interval ||
                     firstLiveHistoryMinutes?.contains(persistedCoveredTimestampMs / SEQUENCE_UNIT_MS) == true),
@@ -3899,11 +3929,11 @@ class ICanHealthBleManager(
             )
         }
         val storedSequences = if (timestamps == null) emptyList() else ICanHealthHistoryPolicy.storedSequencesOnCadence(
-            timestamps, query.anchorSequence, query.anchorTimeMs, query.interval, query.sequence,
+            timestamps, query.anchorSequence, query.anchorTimeMs, query.interval, query.sequence, query.alternatePhaseOffsetMs,
         )
         val restored = if (timestamps == null || deleted == null) emptyMap() else
             ICanHealthHistoryPolicy.missingStoredReadings(
-                storedSequences, timestamps, deleted, query.anchorSequence, query.anchorTimeMs, query.interval,
+                storedSequences, timestamps, deleted, query.anchorSequence, query.anchorTimeMs, query.interval, query.alternatePhaseOffsetMs,
             )
         val covered = if (timestamps == null || deleted == null) HashSet() else
             (timestamps.asSequence() + deleted.asSequence()).map { it / SEQUENCE_UNIT_MS }.toHashSet()
@@ -3912,7 +3942,7 @@ class ICanHealthBleManager(
         // can cover this sequence even though its exact minute is empty.
         val coveredSequences: Set<Int> = if (query.interval >= 3 && timestamps != null && deleted != null) {
             (storedSequences + ICanHealthHistoryPolicy.storedSequencesOnCadence(
-                deleted, query.anchorSequence, query.anchorTimeMs, query.interval, query.sequence,
+                deleted, query.anchorSequence, query.anchorTimeMs, query.interval, query.sequence, query.alternatePhaseOffsetMs,
             )).toHashSet()
         } else emptySet()
         // An explicitly tracked gap has its own timestamp. A later live anchor can
@@ -3920,13 +3950,24 @@ class ICanHealthBleManager(
         val sparseEvidence = if (query.interval >= 3 && timestamps != null && deleted != null) {
             (timestamps + deleted).apply { sort() }
         } else LongArray(0)
-        fun hasAlternatePhaseEvidence(timestamp: Long): Boolean {
-            val lower = timestamp - (SEQUENCE_UNIT_MS - 1)
-            val index = sparseEvidence.binarySearch(lower).let { if (it >= 0) it else -it - 1 }
-            return index < sparseEvidence.size && sparseEvidence[index] < timestamp + SEQUENCE_UNIT_MS
+        fun hasAlternatePhaseEvidence(sequence: Int, timestamp: Long): Boolean {
+            val alternate = query.alternatePhaseOffsetMs
+            val slack = if (alternate != 0L) ICanHealthHistoryPolicy.SPARSE_PHASE_TOLERANCE_MS
+                else SEQUENCE_UNIT_MS - 1
+            val lower = timestamp - slack
+            var index = sparseEvidence.binarySearch(lower).let { if (it >= 0) it else -it - 1 }
+            val expected = query.anchorTimeMs + (sequence.toLong() - query.anchorSequence) * SEQUENCE_UNIT_MS
+            while (index < sparseEvidence.size && sparseEvidence[index] <= timestamp + slack) {
+                val candidate = sparseEvidence[index++]
+                if (abs(candidate - timestamp) < SEQUENCE_UNIT_MS ||
+                    ICanHealthHistoryPolicy.matchesSparsePhase(timestamp, expected, alternate) &&
+                    ICanHealthHistoryPolicy.matchesSparsePhase(candidate, expected, alternate)
+                ) return true
+            }
+            return false
         }
         val missingEdge = query.edge?.takeIf { edge ->
-            if (hasAlternatePhaseEvidence(edge.timestampMs)) return@takeIf false
+            if (hasAlternatePhaseEvidence(edge.sequence, edge.timestampMs)) return@takeIf false
             val minute = edge.timestampMs / SEQUENCE_UNIT_MS * SEQUENCE_UNIT_MS
             val stored = storedHistoryTimestamps(minute, minute + SEQUENCE_UNIT_MS - 1, query.sensorId)
             stored?.isEmpty() == true && (Applic.isWearable ||
@@ -3960,7 +4001,7 @@ class ICanHealthBleManager(
                 coveredHistoryMinutes = covered
                 coveredHistorySequences = coveredSequences
                 // Clear any retry state for the formerly missing persisted edge.
-                query.edge?.takeIf { hasAlternatePhaseEvidence(it.timestampMs) }?.sequence?.let {
+                query.edge?.takeIf { hasAlternatePhaseEvidence(it.sequence, it.timestampMs) }?.sequence?.let {
                     historySlotRetries.remove(it)
                     unanchoredDeferredSlots.remove(it)
                 }
@@ -3971,7 +4012,7 @@ class ICanHealthBleManager(
                     }
                 }
                 missingHistory.entries.removeAll { (sequence, timestamp) ->
-                    if (timestamp / SEQUENCE_UNIT_MS !in covered && !hasAlternatePhaseEvidence(timestamp)) false
+                    if (timestamp / SEQUENCE_UNIT_MS !in covered && !hasAlternatePhaseEvidence(sequence, timestamp)) false
                     else {
                         historySlotRetries.remove(sequence)
                         unanchoredDeferredSlots.remove(sequence)
@@ -4159,6 +4200,7 @@ class ICanHealthBleManager(
         var storedRecords = emptyList<ICanHealthHistoryReading>()
         var exhausted = emptyList<ICanHealthHistoryReading>()
         var savedCount = 0
+        val recovered = ArrayList<ICanHealthHistoryReading>()
         historyImport.persistPartial(
             write = { batch ->
                 storeHistoryBatch(batch.records, abandonRefused = Applic.isWearable &&
@@ -4205,10 +4247,13 @@ class ICanHealthBleManager(
                     }
                 }
                 savedCount += storedRecords.size
+                if (repairOutcome == null) recovered.addAll(storedRecords)
                 Log.i(TAG, "iCan history storage stored=${storedRecords.size} settled=${batch.records.size} " +
                     "nativeRefused=${exhausted.size} localRetry=${batch.isRetry}")
             },
         )
+        // Outside the GATT monitor: the alert runtime takes its own lock.
+        publishRecoveredCurrentReading(recovered)
         if (savedCount > 0) {
             if (hasObservedLiveMeasurement()) {
                 scheduleForegroundNotificationRefresh()
@@ -5083,6 +5128,19 @@ class ICanHealthBleManager(
         }
     }
 
+    /** Serialize checkpoint adoption with live and history covered-edge writers. */
+    @Synchronized
+    internal fun acceptHandoffCoveredEdge(context: Context, sensorId: String, sequence: Int, timestampMs: Long): Boolean {
+        val localSensorId = SerialNumber
+        if (!localSensorId.equals(sensorId, ignoreCase = true)) return false
+        if (tk.glucodata.SensorOwnershipRuntime.readsLocally(localSensorId)) return true
+        loadPersistedCoveredEdge()
+        if (persistedCoveredSequence >= sequence && persistedCoveredTimestampMs > 0L) return true
+        if (!ICanHealthRegistry.mergeHandoffCoveredEdgePreferences(context, localSensorId, sequence, timestampMs)) return false
+        loadPersistedCoveredEdge(force = true)
+        return true
+    }
+
     private fun rememberCoveredEdge(sequenceNumber: Int, timestampMs: Long, sync: Boolean = true) {
         if (sequenceNumber < 0 || timestampMs <= 0L) {
             return
@@ -5253,6 +5311,12 @@ class ICanHealthBleManager(
         Log.w(TAG, "Skipping iCan $source history record seq=$sequenceNumber; no trusted timestamp anchor")
     }
 
+    override fun getWarmupState(): Boolean? = if (!isAuthenticated) null else when (launcherState) {
+        ICanHealthConstants.LAUNCHER_STATE_WARMUP -> true
+        ICanHealthConstants.LAUNCHER_STATE_RUNNING -> false
+        else -> null
+    }
+
     private fun hasStartedOrWarmupSession(): Boolean {
         if (hasConfirmedLiveSession()) {
             return true
@@ -5379,6 +5443,15 @@ class ICanHealthBleManager(
             0L
         }
         if (currentNativeStartSec in 1 until windowStartSec) {
+            // Clone consumes the phone's native history too. Keep the existing
+            // grid on both flavors while the actual iCan shell can hold the sample.
+            val capacity = Natives.getSensorStreamCapacity(nativeName)
+            // A failed lookup isn't evidence that the store is full.
+            if (capacity <= 0 ||
+                ICanHealthHistoryPolicy.nativeSlotFits(currentNativeStartSec, anchorTimestampSec, capacity)
+            ) {
+                return currentNativeStartSec
+            }
             Log.i(TAG, "Rebasing iCan native mirror window from $currentNativeStartSec to $windowStartSec for $nativeName")
             Natives.rebaseDirectStreamWindow(nativeName, windowStartSec)
         }
@@ -5539,15 +5612,35 @@ class ICanHealthBleManager(
             .getOrDefault(0L)
     }
 
+    /**
+     * A reading recovered after a reconnect is the current one until the next live packet.
+     * Without this the alerts kept evaluating the older live reading until it timed out.
+     */
+    private fun publishRecoveredCurrentReading(recovered: List<ICanHealthHistoryReading>) {
+        val newest = synchronized(currentReadingLock) {
+            ICanHealthHistoryPolicy.newerCurrentReading(
+                recovered, latestDriverReadingTimestampMs, System.currentTimeMillis(), Notify.glucosetimeout,
+            )?.also {
+                latestDriverGlucoseMgdl = it.glucoseMgdl
+                latestDriverReadingTimestampMs = it.timestampMs
+            }
+        } ?: return
+        Log.i(TAG, "Recovered seq=${newest.sequenceNumber} is the current reading; checking alerts")
+        runCatching { AlertRuntimeManager.ensureMonitoring() }
+            .onFailure { Log.stack(TAG, "publishRecoveredCurrentReading", it) }
+    }
+
     private fun rememberDriverCurrentReading(glucoseMgdl: Float, timestampMs: Long) {
         if (!glucoseMgdl.isFinite() || glucoseMgdl <= 0f || timestampMs <= 0L) {
             return
         }
-        if (timestampMs < latestDriverReadingTimestampMs) {
-            return
+        synchronized(currentReadingLock) {
+            if (timestampMs < latestDriverReadingTimestampMs) {
+                return
+            }
+            latestDriverGlucoseMgdl = glucoseMgdl
+            latestDriverReadingTimestampMs = timestampMs
         }
-        latestDriverGlucoseMgdl = glucoseMgdl
-        latestDriverReadingTimestampMs = timestampMs
         if (!hasLocalPersistedRecord()) {
             scheduleMirrorHistoryMerge()
         }

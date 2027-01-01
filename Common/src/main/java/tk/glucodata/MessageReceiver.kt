@@ -26,6 +26,7 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.wearable.*
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import tk.glucodata.Applic.isWearable
 import tk.glucodata.Log.doLog
@@ -39,9 +40,39 @@ import tk.glucodata.data.prediction.WearForecast
 import tk.glucodata.data.prediction.WearForecastTransport
 
 class MessageReceiver: WearableListenerService() {
+    // The installed APK cannot change without restarting this process. Hash
+    // it once, on explicit update-check requests, never on a sync/receipt tick.
+    private val watchBuild by lazy {
+        MessageSender.scope.async {
+            val hash = java.io.File(applicationInfo.sourceDir).inputStream().use {
+                WearBuildInfo.sha256(it)
+            }
+            WearBuildInfo(BuildConfig.VERSION_CODE, hash).encode()
+        }
+    }
+
     override fun onRequest(nodeId: String, path: String, data: ByteArray): Task<ByteArray>? =
         if (!isWearable && path == WearForecast.PATH && MessageSender.outgoingAllowed()) {
             WearForecastTransport.respond(data)
+        } else if (isWearable && path == WearReceipts.PATH && data.isEmpty()) {
+            com.google.android.gms.tasks.Tasks.forResult(WearReceipts.reply(nodeId))
+        } else if (isWearable && path == WearReceipts.PATH && WearBuildInfo.isRequest(data)) {
+            val result = com.google.android.gms.tasks.TaskCompletionSource<ByteArray>()
+            MessageSender.scope.launch {
+                try {
+                    result.setResult(watchBuild.await())
+                } catch (e: Exception) {
+                    result.setException(e)
+                }
+            }
+            result.task
+        } else if (isWearable && path == WearReceipts.PATH && WearAdbPeerProof.isRequest(data)) {
+            val result = com.google.android.gms.tasks.TaskCompletionSource<ByteArray>()
+            MessageSender.scope.launch(Dispatchers.IO) {
+                val pin = WearAdbPeerProof.respond(this@MessageReceiver, data)
+                result.trySetResult(pin ?: byteArrayOf())
+            }
+            result.task
         } else {
             super.onRequest(nodeId, path, data)
         }
@@ -64,7 +95,9 @@ class MessageReceiver: WearableListenerService() {
         when(WearMessagePath.fromWire(path)) {
             WearMessagePath.ALERT_ACK -> WearAlertSync.onMessage(data)
             WearMessagePath.ALERT_CONFIG -> {
-                if (isWearable) WearAlertConfigSync.onState(data)
+                if (isWearable && WearAlertConfigSync.onState(data)) {
+                    WearReceipts.alarms(messageEvent.sourceNodeId, System.currentTimeMillis())
+                }
             }
             WearMessagePath.DEFAULTS ->  {
                 MessageSender.scope.launch(nativeOps) {
@@ -78,12 +111,17 @@ class MessageReceiver: WearableListenerService() {
                     if (doLog) {
                         Log.i(LOG_ID, "path==WearMessagePath.DEFAULTS " + source)
                     }
+                    if (isWearable) {
+                        if (!WearSensorClaim.onDefaultsMessage(messageEvent.sourceNodeId, data)) return@launch
+                    } else if (WearRouteProtocol.decodeLegacyCommand(data) != false) return@launch
                     setWearosdefaults(source, true)
                     val context = if (MainActivity.thisone == null) Applic.app else MainActivity.thisone
                     // Defaults do not turn automatic switching off on either
                     // device, so its radio has to survive them, the same as a
                     // /bluetooth=false does below.
-                    if (isWearable && AutoSensorSwitch.isEnabled()) {
+                    if (isWearable && WearDirectSet.isFrame(data)) {
+                        // The complete set's ownership runtime handles the return; never force radio OFF.
+                    } else if (isWearable && AutoSensorSwitch.isEnabled()) {
                         AutoSensorSwitch.keepWatchRadioArmed("defaults")
                     } else {
                         Applic.setbluetooth(context, false)
@@ -99,9 +137,20 @@ class MessageReceiver: WearableListenerService() {
             WearMessagePath.PROTOCOL -> {
                 // Each side advertises its protocol version on the handshake; a mismatch is logged
                 // here instead of the peers silently disagreeing about message shapes.
-                WearProtocol.onPeerVersionReport(data)
-                if (isWearable) WearSync2.onPhoneProtocol(messageEvent.sourceNodeId, data)
-                else if (WearProtocol.supportsHistoryRepair(data)) MessageSender.sendProtocol(messageEvent.sourceNodeId)
+                val knownSetCapability = WearProtocol.directSetCapability(messageEvent.sourceNodeId)
+                val reportedVersion = WearProtocol.onPeerVersionReport(data, messageEvent.sourceNodeId)
+                if (isWearable) {
+                    WearSync2.onPhoneProtocol(messageEvent.sourceNodeId, data)
+                    WearSensorClaim.onRoutePeerAvailable(messageEvent.sourceNodeId)
+                } else {
+                    WearRoutingRequest.onPeerAvailable(messageEvent.sourceNodeId,
+                        reconnected = WearProtocol.directSetCapability(messageEvent.sourceNodeId) == true || knownSetCapability == null)
+                    // A first Auto setup may have waited for this reply. The
+                    // normal provisioner rechecks owner, readiness and send cache.
+                    if (reportedVersion != null && WearProtocol.directSetCapability(messageEvent.sourceNodeId) != null)
+                        AutoSensorSwitch.provisionIfNeeded(messageEvent.sourceNodeId)
+                }
+                if (WearProtocol.shouldReplyToHandshake(data, isWearable)) MessageSender.sendProtocol(messageEvent.sourceNodeId)
                 WearAlertSync.pushTo(messageEvent.sourceNodeId)
                 }
             WearMessagePath.DATA   -> {
@@ -126,7 +175,7 @@ class MessageReceiver: WearableListenerService() {
                     GlucoseColorSync.pushIfChanged(messageEvent.sourceNodeId)
                     // A previous prefs/alert-config reply may have been lost, even if sendMessage succeeded.
                     WearPrefsSync.pushTo(messageEvent.sourceNodeId)
-                    WearToggleSync.pushIfChanged(messageEvent.sourceNodeId)
+                    WearToggleSync.pushTo(messageEvent.sourceNodeId)
                     WearAlertConfigSync.pushTo(messageEvent.sourceNodeId)
                     // A watch armed for automatic switching needs the setup of
                     // the sensor being worn now, not of the one it was armed with.
@@ -141,7 +190,7 @@ class MessageReceiver: WearableListenerService() {
                 WearSync2.onChunk(data, messageEvent.sourceNodeId)
             }
             WearMessagePath.SYNC2_CAL -> {
-                if (isWearable) WearSync2.onCalibration(data)
+                if (isWearable) WearSync2.onCalibration(data, messageEvent.sourceNodeId)
             }
             WearMessagePath.SYNC2_CALCMD -> {
                 if (!isWearable) WearCalibrationCommand.onCommand(data)
@@ -163,8 +212,9 @@ class MessageReceiver: WearableListenerService() {
             }
             WearMessagePath.SYNC2_OWN -> {
                 // Both devices arbitrate, so neither side is gated here.
-                SensorOwnershipRuntime.onPeerReport(data)
+                SensorOwnershipRuntime.onPeerReport(data, messageEvent.sourceNodeId)
             }
+            WearMessagePath.SYNC2_RETURN -> WearAutoReturn.onMessage(messageEvent.sourceNodeId, data)
             WearMessagePath.SYNC2_JOURNAL_CMD -> {
                 if (!isWearable) WearJournalSync.onCommand(data)
             }
@@ -178,9 +228,10 @@ class MessageReceiver: WearableListenerService() {
                     // devices. The watch starts owning the sensor only once it
                     // actually connects.
                     val context = if (MainActivity.thisone == null) Applic.app else MainActivity.thisone
+                    if (context != null && WearDirectSetup.onWatchRequest(context, messageEvent.sourceNodeId, data)) return
                     val ok = ManagedSensorHandoff.applyIncoming(context, data)
                     Log.i(LOG_ID, "sensor handoff stored=$ok")
-                }
+                } else WearDirectSetup.onPhoneReceipt(messageEvent.sourceNodeId, data)
             }
             WearMessagePath.SENSOR_CLAIM_STATUS -> {
                 if (!isWearable) {
@@ -234,7 +285,31 @@ class MessageReceiver: WearableListenerService() {
                         galaxy = isGalaxy(node)
                     }
 
-                    val applied = Natives.setmynetinfo(name, data, galaxy)
+                    val phoneRadioWasEnabled = !isWearable && Natives.getusebluetooth()
+                    // Native netinfo has a legacy device-global watchsensor bit.
+                    // During per-sensor arbitration it must not write even a
+                    // temporary global Bluetooth-off flag: updateDevices can
+                    // observe it and destroy every unrelated GATT.
+                    val preserveBluetooth = if (isWearable) {
+                        AutoSensorSwitch.isEnabled() || WearSensorClaim.isDirectRequested() || WearDirectSet.watchSnapshot() != null
+                    } else AutoSensorSwitch.isEnabled() ||
+                        WearProtocol.directSetCapability(sourceId) == true ||
+                        WearRoutingRequest.preserveRetiredTestRadio(sourceId) ||
+                        SensorOwnershipRuntime.keepPhoneRadioArmed(sourceId)
+                    val applied = Natives.setmynetinfo(name, data, galaxy, preserveBluetooth)
+                    if (!isWearable && !Natives.getusebluetooth() &&
+                        SensorOwnershipRuntime.keepPhoneRadioArmed(sourceId) &&
+                        shouldRestorePhoneCompanionRadio(phoneRadioWasEnabled, Natives.directsensorwatch(name))
+                    ) {
+                        // A previous build may already have turned the native flag off for this
+                        // very watch. Repair only a fresh confirmed companion claim, not an
+                        // unrelated manually disabled phone radio. Running drivers need no kick.
+                        if (phoneRadioWasEnabled || SensorBluetooth.blueone?.bluetoothStarted == true) {
+                            Natives.setusebluetooth(true)
+                        } else {
+                            Applic.app?.let { Applic.setbluetooth(it, true) }
+                        }
+                    }
                     // setmynetinfo turns the watch's Bluetooth off whenever the
                     // phone says it reads the sensor; automatic switching needs
                     // it on. See AutoSensorSwitch.keepWatchRadioArmed.
@@ -300,8 +375,13 @@ class MessageReceiver: WearableListenerService() {
                  // apply() raises UiRefreshBus, which is what the watch's history
                  // store listens on; this file compiles into both variants, so it
                  // must not name a wear-only class directly.
-                 if (isWearable && WearPrefsSync.apply(Applic.app, data) == 0) {
-                     Log.w(LOG_ID, "unusable display-prefs payload; keeping current settings")
+                 if (isWearable) {
+                     val written = WearPrefsSync.apply(Applic.app, data)
+                     if (written == 0) {
+                         Log.w(LOG_ID, "unusable display-prefs payload; keeping current settings")
+                     } else if (data != null && written == data.decodeToString().lineSequence().count { '=' in it }) {
+                         WearReceipts.settings(messageEvent.sourceNodeId, System.currentTimeMillis())
+                     }
                  }
                 }
              WearMessagePath.GLUCOSE_COLORS -> {
@@ -329,14 +409,13 @@ class MessageReceiver: WearableListenerService() {
                 Natives.setBlueMessage(name,on)
                 }
              WearMessagePath.BLUETOOTH -> {
+                MessageSender.scope.launch(nativeOps) {
+                if (!isWearable && !MessageSender.outgoingAllowed()) return@launch
                 val context=if(MainActivity.thisone==null)Applic.app;else MainActivity.thisone;
-                val on=booldata(data)
-                if(on==null) {
-                    Log.w(LOG_ID,"ignoring /bluetooth with an unusable payload")
-                    return
-                    }
-                if(tk.glucodata.Log.doLog) {Log.i(LOG_ID,"set bluetooth $on  ${data[0]}");}
-                if (isWearable) WearSensorClaim.setDirectRequested(on)
+                val on = if (isWearable) WearSensorClaim.onRouteMessage(messageEvent.sourceNodeId, data)
+                    else WearRouteProtocol.decodeLegacyCommand(data)
+                if (on == null) return@launch // an old, duplicate or malformed route must not touch the radio
+                if (tk.glucodata.Log.doLog) Log.i(LOG_ID, "set bluetooth $on")
                 // The phone tells the watch to drop Bluetooth whenever it means
                 // to own the sensor itself -- native netinfo does it on its own,
                 // seconds after any handshake. That is right for the explicit
@@ -348,8 +427,12 @@ class MessageReceiver: WearableListenerService() {
                 // phone is the one reading.
                 if (isWearable && !on && AutoSensorSwitch.isEnabled()) {
                     Log.i(LOG_ID, "keeping watch Bluetooth up: automatic sensor switching is on")
+                } else if (isWearable && on && Natives.getusebluetooth() && SensorBluetooth.blueone?.bluetoothStarted == true) {
+                    // A route change between two active sensors need not tear down other working drivers.
+                    Log.i(LOG_ID, "keeping existing watch Bluetooth connections")
                 } else {
                     Applic.setbluetooth(context,on )
+                }
                 }
                 }
              WearMessagePath.ASKFORSTART -> {

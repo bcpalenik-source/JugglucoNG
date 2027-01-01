@@ -23,9 +23,6 @@ package tk.glucodata.settings;
 
 //import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
 //import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
-import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-import static android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-import static android.content.pm.PackageManager.DONT_KILL_APP;
 import static android.graphics.Color.BLACK;
 import static android.view.View.GONE;
 import static android.view.View.INVISIBLE;
@@ -61,11 +58,8 @@ import static tk.glucodata.util.getlocale;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.Application;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.Build;
@@ -148,32 +142,6 @@ public static String    float2string(Float get) {
 public static String    float2string(Float get) {
       return String.format("%.1f",get);
     }  */
-boolean IntentscanEnabled() {
-    try{
-    Application app= activity.getApplication();
-      PackageManager manage = app.getPackageManager();
-    ComponentName  scan= new ComponentName(app, "tk.glucodata.glucodata");
-    return manage.getComponentEnabledSetting(scan)!=COMPONENT_ENABLED_STATE_DISABLED;
-    }
-    catch (Throwable e) {
-
-        Log.stack(LOG_ID,e);
-    }
-    return false;
-    }
-void EnableIntentScanning(boolean val) {
-    try{
-    Application app= activity.getApplication();
-      PackageManager manage = app.getPackageManager();
-    ComponentName  scan= new ComponentName(app, "tk.glucodata.glucodata");
-    int com=val?COMPONENT_ENABLED_STATE_ENABLED:COMPONENT_ENABLED_STATE_DISABLED;
-       manage.setComponentEnabledSetting(scan,com , DONT_KILL_APP);
-    }
-    catch (Throwable e) {
-
-        Log.stack(LOG_ID,e);
-    }
-    }
 static private Settings thisone=null;
 public static void set(MainActivity act) {
     act.lightBars(false);
@@ -311,6 +279,7 @@ static View[] mkalarm(MainActivity context,String label1,boolean show,Float valu
     CheckBox yeslow = new CheckBox(context);
     yeslow.setText(label1);
     EditText alow = new EditText(context);
+    alow.setHint(label1);
 
     final int minheight= GlucoseCurve.dpToPx(48);
     alow.setMinimumHeight(minheight);
@@ -359,7 +328,6 @@ public static float edit2float(EditText ed) {
 void hidekeyboard() {
  tk.glucodata.help.hidekeyboard(activity) ;
  }
-boolean scanenabled=true;
 //int addindex=-1;
 
 //EditText glow, ghigh ,tlow,thigh;
@@ -724,6 +692,7 @@ static private void alarmsettings(MainActivity context,View parview) {
         lossalarm.setText(R.string.lossofsignalalarm);
     Button ringlossalarm=getbutton(context,R.string.ringtonename);
         EditText losswait = new EditText(context);
+        losswait.setHint(R.string.minutes);
         losswait.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
 //    losswait.setImeOptions(editoptions);
         losswait.setImeOptions(editoptions);
@@ -913,7 +882,7 @@ final private static String  codestr=String.valueOf(BuildConfig.VERSION_CODE);
 //static private final List<String> supportedlanguages= Arrays.asList("Language","be","de","en","fr","it","nl","pl","pt","sv","uk","zh");
 //  static private final List<String> supportedlanguages= Arrays.asList("Language","be","de","en","fr","it","nl","pl","pt","sv","uk");
 //static private final List<String> supportedlanguages= Arrays.asList("Language","be","de","en","fr","it","nl","pl","pt");
-static private final List<String> supportedlanguages= SPANISH?Arrays.asList("Language","be","de","en","es","fr","hu","it","nl","pl","pt","ru","sk","so","sv","tr","uk","zh"):Arrays.asList("Language","be","de","en","fr","hu","it","nl","pl","pt","ru","sk","so","sv","tr","uk","zh");
+static private final List<String> supportedlanguages= SPANISH?Arrays.asList("Language","be","cs","de","en","es","fr","hu","it","nl","pl","pt","ru","sk","so","sv","tr","uk","zh"):Arrays.asList("Language","be","cs","de","en","fr","hu","it","nl","pl","pt","ru","sk","so","sv","tr","uk","zh");
 
 //static private final List<String> supportedlanguages= IWRU?Arrays.asList("Language","be","de","en","es","fr","it","iw","nl","pl","pt","ru","sv","uk"):Arrays.asList("Language","be","de","en","es","fr","it","nl","pl","pt","sv","uk");
 static public Spinner getGenSpin(Activity context) {
@@ -965,6 +934,7 @@ static private void displaysettings(MainActivity context,Settings settings) {
         TextView graphlabel = new TextView(context);
         graphlabel.setText(R.string.graphrange);
         var glow = new EditText(context);
+        glow.setHint(R.string.low);
         glow.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
 
         glow.setImeOptions(editoptions);
@@ -974,6 +944,7 @@ static private void displaysettings(MainActivity context,Settings settings) {
         TextView line = new TextView(context);
         line.setText("-");
         var ghigh = new EditText(context);
+        ghigh.setHint(R.string.high);
 
         ghigh.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         ghigh.setImeOptions(editoptions);
@@ -984,12 +955,14 @@ static private void displaysettings(MainActivity context,Settings settings) {
 
     TextView targetlabel = getlabel(context,R.string.targetrange);
         var tlow = new EditText(context);
+        tlow.setHint(R.string.low);
 
         tlow.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         tlow.setMinEms(1);
         tlow.setImeOptions(editoptions);
         TextView line2=new TextView(context); line2.setText("-");
         var thigh = new EditText(context);
+        thigh.setHint(R.string.high);
 
         thigh.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         thigh.setMinEms(2);
@@ -1028,6 +1001,7 @@ static private void displaysettings(MainActivity context,Settings settings) {
 
         final var thresstring=float2string(Natives.getthreshold());
         final var threshold=getnumedit(context,thresstring);
+        tk.glucodata.util.labelInput(threslabel, threshold);
 
       
       var close=getbutton(context,R.string.closename);
@@ -1219,17 +1193,16 @@ private    void mksettings(MainActivity context) {
      close.setVisibility(GONE);
 //    CheckBox bluetooth= new CheckBox(context);
    CheckBox globalscan = new CheckBox(context);
-    globalscan.setText(R.string.startsapp);
+    globalscan.setText(R.string.libre2_global_nfc);
 
-    final var hasnfc=MainActivity.hasnfc;
+    final var hasnfc = tk.glucodata.LibreNfc.isSupported(context);
       final  CheckBox nfcsound=hasnfc?new CheckBox(context):null;
     if(hasnfc)  {
         nfcsound.setText(R.string.nfcsound);
         nfcsound.setChecked(Natives.nfcsound());
-        scanenabled=IntentscanEnabled();
-        globalscan.setChecked(scanenabled) ; //Value
-        globalscan.setOnCheckedChangeListener( (buttonView,  isChecked) -> 
-                EnableIntentScanning(isChecked));
+        globalscan.setChecked(tk.glucodata.LibreNfc.globalEnabled(context));
+        globalscan.setOnCheckedChangeListener( (buttonView,  isChecked) ->
+                tk.glucodata.LibreNfc.setGlobalEnabled(context, isChecked));
            nfcsound.setOnCheckedChangeListener((buttonView,  isChecked) -> {
                 Natives.setnfcsound(isChecked);
                 context.setnfc();

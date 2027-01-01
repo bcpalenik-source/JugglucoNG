@@ -2,6 +2,7 @@
 
 package tk.glucodata.ui.alerts
 
+import tk.glucodata.ui.components.ExpressiveTextField
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -57,7 +58,7 @@ import tk.glucodata.ui.components.AppScaffold
 import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.scrollsUnderTopBar
 import tk.glucodata.ui.components.RevealSettingsSearchAnchor
-import tk.glucodata.ui.components.settingsSearchAnchor
+import tk.glucodata.ui.components.IconSectionHeader
 import tk.glucodata.ui.components.SettingsItem
 import tk.glucodata.ui.components.StyledSwitch
 import tk.glucodata.ui.components.SliderHeader
@@ -125,10 +126,6 @@ fun AlertSettingsScreen(
         AlertRepository.saveConfig(updated)
     }
 
-    // Dialog States
-    // var showAddDialogType by remember { mutableStateOf<CustomAlertType?>(null) } // Removed, using instant add
-    var alertToEdit by remember { mutableStateOf<CustomAlertConfig?>(null) }
-    
     fun createDefaultCustomAlert(type: CustomAlertType) {
         val existingCount = customAlerts.count { it.type == type }
         val baseName = if (type == CustomAlertType.HIGH) context.getString(R.string.custom_high) else context.getString(R.string.custom_low)
@@ -312,7 +309,7 @@ fun AlertSettingsScreen(
 
             // === HIGH ALERTS SECTION ===
             item(key = "high-alerts-header") {
-                SectionHeader(
+                IconSectionHeader(
                     title = stringResource(R.string.high_alerts_title),
                     icon = Symbols.TrendingUpFilled, // Using TrendingUp for Highs
                     searchAnchor = SettingsSearchAnchors.HIGH_ALERTS
@@ -390,7 +387,7 @@ fun AlertSettingsScreen(
             // === LOW ALERTS SECTION ===
             item(key = "low-alerts-header") {
                 Spacer(Modifier.height(8.dp))
-                SectionHeader(
+                IconSectionHeader(
                     title = stringResource(R.string.low_alerts_title),
                     icon = Symbols.TrendingDownFilled, // Using TrendingDown for Lows
                     searchAnchor = SettingsSearchAnchors.LOW_ALERTS
@@ -468,7 +465,7 @@ fun AlertSettingsScreen(
             // === PREDICTIVE ALERTS SECTION ===
             item(key = "predictive-alerts-header") {
                 Spacer(Modifier.height(8.dp))
-                SectionHeader(
+                IconSectionHeader(
                     title = stringResource(R.string.predictive_alerts),
                     icon = Symbols.TrendingDownFilled,
                     searchAnchor = SettingsSearchAnchors.PREDICTIVE_ALERTS
@@ -515,7 +512,7 @@ fun AlertSettingsScreen(
             // === OTHER ALERTS SECTION ===
             item(key = "other-alerts-header") {
                 Spacer(Modifier.height(16.dp))
-                SectionHeader(
+                IconSectionHeader(
                     title = stringResource(R.string.other_alerts),
                     icon = Symbols.NotificationsActiveFilled,
                     searchAnchor = SettingsSearchAnchors.OTHER_ALERTS
@@ -588,16 +585,6 @@ fun AlertSettingsScreen(
                 onSave = { minutes ->
                     persistSameDirectionSuppressionMinutes(minutes)
                     showSameDirectionSuppression = false
-                }
-            )
-        }
-
-        if (alertToEdit != null) {
-            CustomAlertDialog(
-                initialConfig = alertToEdit,
-                onDismiss = { alertToEdit = null },
-                onSave = { updatedAlert ->
-                    upsertCustomAlert(updatedAlert)
                 }
             )
         }
@@ -858,7 +845,7 @@ fun CustomAlertCard(
                         },
                         headerContent = {
                             // Name Field
-                            OutlinedTextField(
+                            ExpressiveTextField(
                                 value = draftName,
                                 onValueChange = { draftName = it },
                                 label = { Text(stringResource(R.string.alert_name)) },
@@ -898,7 +885,7 @@ fun CustomAlertCard(
 /**
  * A setting that applies to the whole group above it. Deliberately not a card:
  * it sits on the screen background in muted text, lined up with the
- * [SectionHeader] label, so it reads as a note about the group rather than as
+ * [IconSectionHeader] label, so it reads as a note about the group rather than as
  * another member of it. The value is the button that changes it, and its text
  * ends on the same right edge as the switches above.
  */
@@ -915,13 +902,13 @@ private fun GroupFootnote(
             .fillMaxWidth()
             .padding(start = 16.dp, end = 4.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(
             icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(24.dp).padding(2.dp)
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -942,33 +929,6 @@ private fun GroupFootnote(
         ) {
             Text(value)
         }
-    }
-}
-
-@Composable
-private fun SectionHeader(
-    title: String,
-    icon: ImageVector,
-    searchAnchor: String? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .settingsSearchAnchor(searchAnchor, RoundedCornerShape(12.dp))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,)
     }
 }
 
@@ -2104,7 +2064,7 @@ internal fun RetrySettings(
 // ---- Helper functions ----
 
 /** Glucose alerts wear their range colour; the rest take theme roles (system = secondary). */
-private fun getAlertIconAndColor(type: AlertType, isDark: Boolean, scheme: ColorScheme): Pair<ImageVector, Color> {
+internal fun getAlertIconAndColor(type: AlertType, isDark: Boolean, scheme: ColorScheme): Pair<ImageVector, Color> {
     return when (type) {
         AlertType.VERY_LOW -> Symbols.WarningFilled to Color(GlucoseRangeColors.veryLow(isDark))
         AlertType.LOW -> Symbols.ArrowDownwardFilled to Color(GlucoseRangeColors.low(isDark))
@@ -2123,7 +2083,7 @@ private fun getAlertIconAndColor(type: AlertType, isDark: Boolean, scheme: Color
     }
 }
 
-private fun formatThreshold(value: Float, isMmol: Boolean): String {
+internal fun formatThreshold(value: Float, isMmol: Boolean): String {
     return if (isMmol) {
         String.format("%.1f", value)
     } else {

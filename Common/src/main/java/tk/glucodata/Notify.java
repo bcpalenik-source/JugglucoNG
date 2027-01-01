@@ -251,6 +251,16 @@ public class Notify {
             }
         }
 
+        private tk.glucodata.alerts.AlertMediaButtons mediaButtons;
+
+        private void startMediaButtons() {
+            if (!isWearable && mediaButtons == null) {
+                // Stop only this tone. The alert, vibration and retry schedule keep their owners.
+                mediaButtons = tk.glucodata.alerts.AlertMediaButtons.start(
+                        ringtone == null ? null : ringtone::isPlaying, this::stop);
+            }
+        }
+
         synchronized void play() {
             if (released) {
                 return;
@@ -261,6 +271,7 @@ public class Notify {
                 if (ringtone != null) {
                     ringtone.play();
                     scheduleFadeIn(generation);
+                    startMediaButtons();
                     return;
                 }
                 if (mediaPlayer != null) {
@@ -274,6 +285,7 @@ public class Notify {
                     }
                     mediaPlayer.start();
                     scheduleFadeIn(generation);
+                    startMediaButtons();
                 }
             } catch (Throwable th) {
                 releaseBoost();
@@ -293,6 +305,10 @@ public class Notify {
                 return;
             }
             released = true;
+            if (mediaButtons != null) {
+                mediaButtons.close();
+                mediaButtons = null;
+            }
             playGeneration++;
             releaseBoost();
             if (ringtone != null) {
@@ -1067,6 +1083,8 @@ public class Notify {
     private static final long ALARM_WINDOW_CONFIRM_MS = 2000L;
     private static final Handler alarmWindowCheckHandler = new Handler(Looper.getMainLooper());
     private static volatile int alarmWindowCheckGeneration = 0;
+    private static volatile int queuedLaunchKind = -1;
+    private static volatile String queuedLaunchCustomAlertId = null;
     private static ScheduledFuture<?> delayedAlertEffectSchedule = null;
     private static long delayedAlertEffectGeneration = 0L;
     private static int delayedAlertEffectPriority = Integer.MIN_VALUE;
@@ -1112,9 +1130,13 @@ public class Notify {
         final boolean directStarted;
         final boolean queued;
 
-        AlarmLaunchResult(boolean directStarted, boolean queued) {
+        /** The window should open by itself, so Alarm mode needs no notification yet. */
+        final boolean windowExpected;
+
+        AlarmLaunchResult(boolean directStarted, boolean queued, boolean windowExpected) {
             this.directStarted = directStarted;
             this.queued = queued;
+            this.windowExpected = windowExpected;
         }
 
         boolean startedOrQueued() {
@@ -1152,11 +1174,11 @@ public class Notify {
             if (managedSnapshot != null) {
                 final String detailed = ManagedSensorStatusPolicy.collapseSummaryStatus(managedSnapshot.getDetailedStatus());
                 if (!detailed.isEmpty()) {
-                    return detailed;
+                    return tk.glucodata.drivers.SensorStatusDisplay.localize(app, detailed);
                 }
                 final String subtitle = ManagedSensorStatusPolicy.collapseSummaryStatus(managedSnapshot.getSubtitleStatus());
                 if (!subtitle.isEmpty()) {
-                    return subtitle;
+                    return tk.glucodata.drivers.SensorStatusDisplay.localize(app, subtitle);
                 }
                 return "";
             }
@@ -1167,7 +1189,7 @@ public class Notify {
         // screen, not something to surface in the notification.
         if (fallbackStatus == null || fallbackStatus.startsWith("Status="))
             return "";
-        return fallbackStatus;
+        return tk.glucodata.drivers.SensorStatusDisplay.localize(app, fallbackStatus);
     }
 
     private static CurrentDisplaySource.Snapshot resolveNotificationCurrentSnapshot() {
@@ -1202,7 +1224,7 @@ public class Notify {
             }
             final CurrentDisplaySource.Snapshot current = resolveNotificationCurrentSnapshot(serial);
             List<GlucosePoint> points = NotificationHistorySource.getDisplayHistory(startT, isMmol, serial);
-            points = DisplayTrendSource.augmentHistory(points, current, serial, startT);
+            points = DisplayTrendSource.augmentChartHistory(points, current, serial, startT);
             final int viewMode = current != null ? current.getViewMode() : resolveSensorViewMode(serial);
             final java.util.List<NotificationChartDrawer.PeerSeries> peers = NotificationMultiSensorSource.peerSeries(
                     NotificationMultiSensorSource.peerCurrents(glucosetimeout, serial), startT, isMmol);
@@ -2419,7 +2441,18 @@ public class Notify {
     }
 
     private static boolean shouldTryDirectAlarmActivity() {
-        return isAlarmUiForeground() || isDeviceInteractiveAndUnlocked();
+        return AlarmLaunchStrategy.isDirectStartReliable(isAlarmUiForeground(), isDeviceInteractiveAndUnlocked(),
+                isWearable, Build.VERSION.SDK_INT, canDrawOverOtherApps());
+    }
+
+    private static boolean canDrawOverOtherApps() {
+        try {
+            return Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                    || android.provider.Settings.canDrawOverlays(Applic.app);
+        } catch (Throwable th) {
+            Log.stack(LOG_ID, "canDrawOverOtherApps", th);
+            return false;
+        }
     }
 
     static public void stopalarm() {
@@ -2449,6 +2482,9 @@ public class Notify {
 
     public static void setAlarmUiVisible(boolean visible) {
         alarmUiVisible = visible;
+        if (doLog) {
+            Log.i(LOG_ID, "Alert Debug: alarm window visible=" + visible);
+        }
     }
 
     /**
@@ -2465,6 +2501,12 @@ public class Notify {
      */
     private static void supersedeAlarmWindowFallback() {
         alarmWindowCheckGeneration++;
+        // The previous alarm's queued screen must not open over, or after, what replaces it.
+        final int kind = queuedLaunchKind;
+        if (kind >= 0) {
+            queuedLaunchKind = -1;
+            cancelQueuedAlarmActivityLaunch(kind, queuedLaunchCustomAlertId, "superseded");
+        }
     }
 
     private static void postAlarmNotificationUnlessWindowShows(Runnable postNotification) {
@@ -2558,11 +2600,19 @@ public class Notify {
     }
 
     static public void stopalarmnotsend(boolean send) {
+        stopalarmnotsend(send, true);
+    }
+
+    /**
+     * [cancelQueuedLaunch] is false only when a new alarm silences the previous one: by then
+     * the previous launch is already cancelled and the queued one belongs to the new alarm.
+     */
+    private static void stopalarmnotsend(boolean send, boolean cancelQueuedLaunch) {
         synchronized (alertEffectLock) {
             cancelDelayedAlertEffectsLocked("stopalarm");
         }
         final int currentAlertKind = resolveAlertKind(-1);
-        if (currentAlertKind >= 0) {
+        if (cancelQueuedLaunch && currentAlertKind >= 0) {
             cancelQueuedAlarmActivityLaunch(currentAlertKind, null, "stopalarm");
         }
         final boolean wasAlarm = getisalarm();
@@ -2728,6 +2778,7 @@ public class Notify {
     private static int lastalarm = -1;
 
     static void stoplossalarm() {
+        AlertStateTracker.INSTANCE.onLossEndedForExport();
         if (lastalarm == 4) {
             lastalarm = -1;
             stopalarm();
@@ -2865,7 +2916,7 @@ public class Notify {
 
         // Stop the previous alarm before claiming focus for this one: its stop callback
         // clears notifyfocus and releases the previous alarm's request.
-        stopalarm();
+        stopalarmnotsend(true, false);
         notifyfocus = true;
         doTurnFocuson();
         // final int[] curfilter={-1};
@@ -2889,8 +2940,9 @@ public class Notify {
         }
         final boolean[] doplaysound = { true };
         final boolean hasSoundHandle = soundHandle != null && soundHandle.isPresent();
+        final boolean willVibrate = AlertDeliveryPolicy.shouldVibrate(vibrate, quietSuppressesVibration, dndBlocksEffects);
         if (sound && quietSilencesSound) {
-            // Quiet window: no sound, and no DND override for a sound that will not play.
+            // Quiet window: no sound.
             doplaysound[0] = false;
         } else if (sound) {
             if (!hasSoundHandle) {
@@ -2899,24 +2951,26 @@ public class Notify {
                     Log.w(LOG_ID, "playringhier: no playable sound handle");
                 }
             }
-            if (dndActive) {
-                // Phone is in some DND mode
-                if (disturb) {
-                    // Override DND if we have permission
-                    if (notificationManager.isNotificationPolicyAccessGranted()) {
-                        notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
-                    }
-                } else {
-                    // Don't disturb - skip sound (the vibration is skipped by the same rule below)
-                    doplaysound[0] = false;
-                    if (doLog) {
-                        Log.i(LOG_ID, "Skipping sound due to DND and disturb=false");
-                    }
+            if (dndBlocksEffects) {
+                // Don't disturb - skip sound (the vibration is skipped by the same rule below)
+                doplaysound[0] = false;
+                if (doLog) {
+                    Log.i(LOG_ID, "Skipping sound due to DND and disturb=false");
                 }
             }
-            if (doLog && doplaysound[0] && hasSoundHandle) {
-                Log.d(LOG_ID, "play " + soundHandle.getTitle());
+        } else {
+            doplaysound[0] = false;
+        }
+        final boolean willPlaySound = sound && doplaysound[0] && hasSoundHandle;
+        // Lift restrictive DND whenever either sound or vibration is actually going
+        // to play with Override DND enabled — not only when sound is enabled.
+        if (AlertDeliveryPolicy.shouldOverrideDndFilter(dndActive, disturb, willPlaySound, willVibrate)) {
+            if (notificationManager.isNotificationPolicyAccessGranted()) {
+                notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
             }
+        }
+        if (doLog && willPlaySound) {
+            Log.d(LOG_ID, "play " + soundHandle.getTitle());
         }
         runstopalarm = () -> {
             boolean wasAlarm = getisalarm(); // Check state BEFORE resetting it
@@ -3032,7 +3086,7 @@ public class Notify {
         }
         // Quiet window in notification-only mode, or Do Not Disturb without the override:
         // no vibration either.
-        if (AlertDeliveryPolicy.shouldVibrate(vibrate, quietSuppressesVibration, dndBlocksEffects)) {
+        if (willVibrate) {
             // The finite pattern must also span the silent delay phase
             // ("vibrate first"), else it runs out before the sound starts.
             vibratealarm(kind, resolvedHapticProfile, duration, soundDelaySeconds);
@@ -3374,7 +3428,7 @@ public class Notify {
 
                 // Delivery Mode Logic
                 String mode = normalizeDeliveryMode(deliveryMode);
-                AlarmLaunchResult alarmLaunchResult = new AlarmLaunchResult(false, false);
+                AlarmLaunchResult alarmLaunchResult = new AlarmLaunchResult(false, false, false);
 
                 // When the phone is idle/locked, background activity starts are not a
                 // reliable contract. Queue the AlarmActivity through AlarmManager so
@@ -3391,7 +3445,7 @@ public class Notify {
 
                 boolean skipBanner = !AlertDeliveryPolicy.shouldPostAlertNotification(
                         mode,
-                        alarmLaunchResult.startedOrQueued());
+                        alarmLaunchResult.windowExpected);
 
                 // 2. Heads-Up Notification (Separate) - This is what standard alerts do!
                 // Only if we shouldn't skip the banner (Notification mode, Both mode, or Alarm
@@ -3543,6 +3597,8 @@ public class Notify {
             if (doLog) {
                 Log.i(LOG_ID, "Queued AlarmActivity launch kind=" + alertTypeId + " mode=" + deliveryMode);
             }
+            queuedLaunchCustomAlertId = customAlertId;
+            queuedLaunchKind = alertTypeId;
             return true;
         } catch (Throwable e) {
             if (doLog) {
@@ -3584,11 +3640,12 @@ public class Notify {
         final boolean directStarted = AlarmLaunchStrategy.shouldAttemptDirectStart()
                 && showpopupalarm(glucoseValue, alarmMessage, rate, alertTypeId, customAlertId, deliveryMode);
         if (!AlarmLaunchStrategy.shouldQueueBackup(directStartIsReliable)) {
-            return new AlarmLaunchResult(directStarted, false);
+            return new AlarmLaunchResult(directStarted, false, directStarted);
         }
         final boolean queued = queueAlarmActivityLaunch(glucoseValue, alarmMessage, rate, alertTypeId,
                 customAlertId, deliveryMode);
-        return new AlarmLaunchResult(directStarted, queued);
+        return new AlarmLaunchResult(directStarted, queued,
+                AlarmLaunchStrategy.isWindowExpected(directStarted || queued, directStartIsReliable, isWearable));
     }
 
     private static boolean showpopupalarm(String glucoseValue, String alarmMessage, float rate, int alertTypeId) {
@@ -3676,7 +3733,7 @@ public class Notify {
         presentedStandardAlertKind = kind;
         presentedCustomAlert = false;
         supersedeAlarmWindowFallback();
-        AlarmLaunchResult alarmLaunchResult = new AlarmLaunchResult(false, false);
+        AlarmLaunchResult alarmLaunchResult = new AlarmLaunchResult(false, false, false);
         boolean skipBanner = false;
 
         if (!AlertType.Companion.isLegacyOnlyId(kind)) {
@@ -3695,9 +3752,10 @@ public class Notify {
                 alarmLaunchResult = launchOrQueueAlarmActivityResult(alarmGlucoseValue, message, rate, kind, null,
                         deliveryMode);
                 if (doLog)
-                    Log.i(LOG_ID, "Alert Debug: alarm window started=" + alarmLaunchResult.startedOrQueued()
+                    Log.i(LOG_ID, "Alert Debug: alarm window requested=" + alarmLaunchResult.startedOrQueued()
                             + " direct=" + alarmLaunchResult.directStarted
-                            + " queued=" + alarmLaunchResult.queued);
+                            + " queued=" + alarmLaunchResult.queued
+                            + " expected=" + alarmLaunchResult.windowExpected);
                 if (!alarmLaunchResult.startedOrQueued() && doLog) {
                     Log.i(LOG_ID, "Alert Debug: AlarmActivity launch failed, using notification fallback");
                 }
@@ -3705,7 +3763,7 @@ public class Notify {
 
             skipBanner = !AlertDeliveryPolicy.shouldPostAlertNotification(
                     deliveryMode,
-                    alarmLaunchResult.startedOrQueued());
+                    alarmLaunchResult.windowExpected);
             if (doLog)
                 Log.i(LOG_ID, "Alert Debug: skipBanner=" + skipBanner);
             if (skipBanner) {
@@ -4785,7 +4843,7 @@ public class Notify {
         final boolean hasCalibration = (showChartCollapsed || showChart)
                 && NightscoutCalibration.hasCalibrationForViewMode(activeSensorSerial, viewMode);
         if (showChartCollapsed || showChart) {
-            chartPoints = DisplayTrendSource.augmentHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT);
+            chartPoints = DisplayTrendSource.augmentChartHistory(chartPoints, resolvedDisplay, activeSensorSerial, startT);
         }
         // The resolved chart: values and main/secondary look decided once, by
         // the same builder the dashboard uses, from the same record. The
@@ -5136,7 +5194,7 @@ public class Notify {
         Bitmap chartBitmapExpanded = null;
 
         if (showChart && (current != null || !chartPoints.isEmpty())) {
-            chartPoints = DisplayTrendSource.augmentHistory(chartPoints, current, activeSensorSerial, startT);
+            chartPoints = DisplayTrendSource.augmentChartHistory(chartPoints, current, activeSensorSerial, startT);
             final NotificationPredictionBatch predictionBatch = new NotificationPredictionBatch();
             // Create Safe Context for Startup Notification too
             Context safeContext = Applic.app;

@@ -2,6 +2,8 @@
 
 package tk.glucodata.ui
 
+import tk.glucodata.ui.components.ExpressiveTextField
+import tk.glucodata.ui.components.GlucoseFieldLabel
 import tk.glucodata.ui.util.readableOn
 import tk.glucodata.ui.util.semanticReadableOn
 import tk.glucodata.ui.util.formatUiPercent
@@ -132,6 +134,48 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import tk.glucodata.ui.symbols.Symbols
+
+@Composable
+internal fun SensorDataModeChoices(
+    isLibreStreamHistory: Boolean,
+    selectedMode: Int,
+    onModeSelected: (Int) -> Unit
+) {
+    val modeLabels = if (isLibreStreamHistory) listOf(
+        stringResource(R.string.streamname),
+        stringResource(R.string.historyname),
+        stringResource(R.string.stream_history_mode),
+        stringResource(R.string.history_stream_mode)
+    ) else listOf(
+        stringResource(R.string.auto),
+        stringResource(R.string.raw),
+        stringResource(R.string.auto_raw),
+        stringResource(R.string.raw_auto)
+    )
+    ConnectedButtonGroup(
+        options = modeLabels.indices.toList(),
+        selectedOption = selectedMode,
+        onOptionSelected = onModeSelected,
+        // The group uses labelText as its actual single-line label; use the wrapping slot for Libre.
+        labelText = if (isLibreStreamHistory) null else { mode: Int -> modeLabels[mode] },
+        label = {
+            Text(
+                text = if (isLibreStreamHistory) modeLabels[it].replace("+", "+\u200B") else modeLabels[it],
+                maxLines = if (isLibreStreamHistory) Int.MAX_VALUE else 1,
+                softWrap = isLibreStreamHistory,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                // Center in the available segment, rather than a rounded intrinsic text width.
+                modifier = if (isLibreStreamHistory) Modifier.fillMaxWidth() else Modifier
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
+        selectedContainerColor = MaterialTheme.colorScheme.primary,
+        selectedContentColor = MaterialTheme.colorScheme.onPrimary,
+        unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        unselectedContentColor = MaterialTheme.colorScheme.onSurface
+    )
+}
 
 private fun formatSibionicsSensitivity(value: Float): String =
     String.format(Locale.getDefault(), "%.2f", value)
@@ -509,6 +553,13 @@ private fun SensorDetailList(modifier: Modifier = Modifier, content: @Composable
 @Composable
 private fun sensorQuietButtonContainer(): Color = MaterialTheme.colorScheme.surfaceDim.copy(alpha = 0.5f)
 
+internal fun sensorCardStatus(
+    status: String?,
+    quiet: Boolean,
+    keepSubtitleWhenQuiet: Boolean,
+    waiting: String,
+): String? = if (quiet && (!keepSubtitleWhenQuiet || status.isNullOrBlank())) waiting else status
+
 private enum class SensorLinkState { UP, WAITING, SEARCHING, DOWN }
 
 /**
@@ -821,6 +872,10 @@ fun SensorCard(
 
     // Sibionics Calibration Bottom Sheet
     var showSibionicsCalSheet by remember { mutableStateOf(false) }
+    var algorithmFeatures by remember(sensor.serial, sensor.customCalIndex) {
+        mutableIntStateOf(sensor.customCalIndex.coerceIn(0, 15))
+    }
+    var algorithmChangePending by remember(sensor.serial) { mutableStateOf(false) }
     var showAiDexAlgorithmSheet by remember { mutableStateOf(false) }
     var showColorSheet by remember { mutableStateOf(false) }
 
@@ -1606,22 +1661,21 @@ fun SensorCard(
 
                 // Bit 0 is calibration; bits 1-3 are the model. The model mask
                 // widened from 6 to 14 when Adaptive V2 was added at base 8.
-                var algorithmFeatures by remember(sensor.customCalIndex) {
-                    mutableIntStateOf(sensor.customCalIndex.coerceIn(0, 15))
+                fun submitAlgorithmChange(updated: Int) {
+                    if (algorithmChangePending || algorithmFeatures == updated) return
+                    algorithmChangePending = true
+                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated) { success ->
+                        if (success) algorithmFeatures = updated
+                        algorithmChangePending = false
+                    }
                 }
 
                 fun setCalibration(enabled: Boolean) {
-                    val updated = if (enabled) algorithmFeatures or 1 else algorithmFeatures and 1.inv()
-                    if (algorithmFeatures == updated) return
-                    algorithmFeatures = updated
-                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated)
+                    submitAlgorithmChange(if (enabled) algorithmFeatures or 1 else algorithmFeatures and 1.inv())
                 }
 
                 fun setAlgorithm(modelBase: Int) {
-                    val updated = modelBase or (algorithmFeatures and 1)
-                    if (algorithmFeatures == updated) return
-                    algorithmFeatures = updated
-                    viewModel.setSibionicsAlgorithmMode(sensor.serial, updated)
+                    submitAlgorithmChange(modelBase or (algorithmFeatures and 1))
                 }
 
 
@@ -1632,6 +1686,7 @@ fun SensorCard(
                     Triple(4, R.string.sibionics_balanced_algorithm, R.string.sibionics_balanced_algorithm_desc),
                     Triple(2, R.string.sibionics_state_algorithm, R.string.sibionics_state_algorithm_desc),
                     Triple(8, R.string.sibionics_adaptive_v2, R.string.sibionics_adaptive_v2_desc),
+                    Triple(10, R.string.sibionics_adaptive_v3, R.string.sibionics_adaptive_v3_desc),
                 )
                 Column(
                     modifier = Modifier.selectableGroup(),
@@ -1655,6 +1710,7 @@ fun SensorCard(
                                     .selectable(
                                         selected = selected,
                                         onClick = { setAlgorithm(modelBase) },
+                                        enabled = !algorithmChangePending,
                                         role = Role.RadioButton,
                                     )
                                     .padding(horizontal = 16.dp, vertical = 16.dp),
@@ -1672,7 +1728,7 @@ fun SensorCard(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(16.dp))
-                                RadioButton(selected = selected, onClick = null)
+                                RadioButton(selected = selected, onClick = null, enabled = !algorithmChangePending)
                             }
                         }
                     }
@@ -1748,16 +1804,17 @@ fun SensorCard(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Adaptive V2 is the only model that reports a credible
-                // interval, so the ribbon control only exists when it is
-                // selected. The two switches then form one visual group.
-                val showsUncertainty = algorithmFeatures and 14 == 8
+                // Adaptive V2 and Adaptive V3 report a credible interval, so
+                // the ribbon control only exists when one of them is selected.
+                // The two switches then form one visual group.
+                val showsUncertainty = (algorithmFeatures and 14).let { it == 8 || it == 10 }
                 SettingsSwitchItem(
                     title = stringResource(R.string.calibration),
                     subtitle = stringResource(R.string.sibionics_stock_algorithm_detail),
                     subtitleStyle = MaterialTheme.typography.bodySmall,
                     checked = algorithmFeatures and 1 != 0,
                     onCheckedChange = ::setCalibration,
+                    enabled = !algorithmChangePending,
                     icon = Symbols.ScienceFilled,
                     iconTint = MaterialTheme.colorScheme.primary,
                     position = if (showsUncertainty) CardPosition.TOP else CardPosition.SINGLE,
@@ -1839,9 +1896,8 @@ fun SensorCard(
             title = { Text(stringResource(R.string.calibrate_sensor_title)) },
             text = {
                 val isMmol = tk.glucodata.ui.util.GlucoseFormatter.isMmolApp()
-                val unitLabel = if (isMmol) "mmol/L" else "mg/dL"
                 Column {
-                    Text(stringResource(R.string.calibrate_sensor_desc, unitLabel))
+                    Text(stringResource(R.string.calibrate_sensor_desc))
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.calibrate_sensor_timing_note),
@@ -1849,7 +1905,7 @@ fun SensorCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    androidx.compose.material3.OutlinedTextField(
+                    ExpressiveTextField(
                         value = calibrationInputText,
                         onValueChange = { newVal ->
                             calibrationInputText = if (isMmol) {
@@ -1864,7 +1920,7 @@ fun SensorCard(
                                 newVal.filter { c -> c.isDigit() }
                             }
                         },
-                        label = { Text(stringResource(R.string.glucose_with_unit, unitLabel)) },
+                        label = { GlucoseFieldLabel(stringResource(R.string.glucose)) },
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = if (isMmol)
                                 androidx.compose.ui.text.input.KeyboardType.Decimal
@@ -1945,7 +2001,7 @@ fun SensorCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(20.dp))
-                androidx.compose.material3.OutlinedTextField(
+                ExpressiveTextField(
                     value = mqQrInput,
                     onValueChange = { mqQrInput = it.trim().uppercase(java.util.Locale.US) },
                     label = { Text(stringResource(R.string.scan_sensor_qr)) },
@@ -2004,7 +2060,6 @@ fun SensorCard(
             dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
             val isMmol = tk.glucodata.ui.util.GlucoseFormatter.isMmolApp()
-            val unitLabel = if (isMmol) "mmol/L" else "mg/dL"
             val inputValue = mqCalibrationInputText.toFloatOrNull()
             val glucoseMgDl = inputValue?.let {
                 (if (isMmol) tk.glucodata.ui.util.GlucoseFormatter.mmolToMg(it) else it).toInt()
@@ -2023,12 +2078,12 @@ fun SensorCard(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.mq_manual_calibration_desc, unitLabel),
+                    text = stringResource(R.string.mq_manual_calibration_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(20.dp))
-                androidx.compose.material3.OutlinedTextField(
+                ExpressiveTextField(
                     value = mqCalibrationInputText,
                     onValueChange = { newVal ->
                         mqCalibrationInputText = if (isMmol) {
@@ -2045,7 +2100,7 @@ fun SensorCard(
                             newVal.filter { c -> c.isDigit() }
                         }
                     },
-                    label = { Text(stringResource(R.string.glucose_with_unit, unitLabel)) },
+                    label = { GlucoseFieldLabel(stringResource(R.string.glucose)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = if (isMmol) {
                             androidx.compose.ui.text.input.KeyboardType.Decimal
@@ -2240,18 +2295,22 @@ fun SensorCard(
             else -> savedReadingMillis
         }
     SideEffect { savedReadingMillis = reachReadingMillis }
-    var cloneHealthNowMillis by remember(sensor.serial) {
-        mutableStateOf(System.currentTimeMillis())
+    val watchReportsStreaming = sensor.handoffUiState == SensorHandoffUiState.STREAMING_FROM_WATCH
+    // A watch ownership heartbeat is not a measurement. Use this card's own latest
+    // sample and expire it once, even if the watch sends no more data.
+    val remoteSampleMs = currentSnapshot?.timeMillis ?: 0L
+    val hasRemoteState = sensor.isCloneSource || watchReportsStreaming
+    var remoteSampleCurrent by remember(hasRemoteState, remoteSampleMs) {
+        mutableStateOf(remoteSampleMs > 0L && abs(System.currentTimeMillis() - remoteSampleMs) <= Notify.glucosetimeout)
     }
-    LaunchedEffect(sensor.serial, sensor.isCloneSource) {
-        while (sensor.isCloneSource) {
-            cloneHealthNowMillis = System.currentTimeMillis()
-            delay(1_000L)
+    LaunchedEffect(hasRemoteState, remoteSampleMs) {
+        if (hasRemoteState && remoteSampleCurrent) {
+            delay((remoteSampleMs + Notify.glucosetimeout + 1L - System.currentTimeMillis()).coerceAtLeast(0L))
+            remoteSampleCurrent = false
         }
     }
-    val cloneHasRecentData = !sensor.isCloneSource || currentSnapshot?.let { snapshot ->
-        abs(cloneHealthNowMillis - snapshot.timeMillis) <= Notify.glucosetimeout
-    } == true
+    val cloneHasRecentData = !sensor.isCloneSource || remoteSampleCurrent
+    val watchWaitingForReading = watchReportsStreaming && !remoteSampleCurrent
     val reportedCloneTransport = if (sensor.isCloneSource) {
         tk.glucodata.CloneSensorRegistry.liveTransportForSensor(sensor.serial)
     } else {
@@ -2312,7 +2371,8 @@ fun SensorCard(
                         )
                 )
 
-                Column(modifier = Modifier.padding(16.dp).weight(1f)) {
+                // The 4dp color rail is part of the card's 16dp start inset.
+                Column(modifier = Modifier.padding(start = 12.dp, top = 16.dp, end = 16.dp, bottom = 16.dp).weight(1f)) {
                     // Says what the play button undid, in the same word the drivers use.
                     val pausedText = stringResource(R.string.sensor_status_paused)
 
@@ -2486,7 +2546,7 @@ fun SensorCard(
                     // for how long it has been waiting.
                     val reachState = rememberSensorReach(sensor.serial, reachReadingMillis ?: 0L)
                     val outOfReach = !sensor.isCloneSource && reachState.reach == tk.glucodata.drivers.SensorReach.OUT_OF_REACH
-                    val quiet = !sensor.isCloneSource && reachState.reach == tk.glucodata.drivers.SensorReach.QUIET
+                    val quiet = watchWaitingForReading || (!sensor.isCloneSource && reachState.reach == tk.glucodata.drivers.SensorReach.QUIET)
                     val reachFadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                     val reachResize = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
                     val awaitingReachHistory = reachState.linkUp == false && reachReadingMillis == null
@@ -2556,7 +2616,12 @@ fun SensorCard(
                                     iconSize = 18.dp,
                                 )
                             }
-                            (if (quiet) stringResource(R.string.sensor_waiting_for_reading) else sensorStatusText)?.let { status ->
+                            sensorCardStatus(
+                                status = sensorStatusText,
+                                quiet = quiet,
+                                keepSubtitleWhenQuiet = sensor.keepSubtitleWhenQuiet && isLocallyEnabled && !isHandedOff,
+                                waiting = stringResource(R.string.sensor_waiting_for_reading),
+                            )?.let { status ->
                                 SensorStatusText(
                                     status = status,
                                     color = if (sensor.isCloneSource && !cloneHasRecentData) {
@@ -2601,6 +2666,14 @@ fun SensorCard(
                         }
                         }
                         }
+                    }
+                    if (isLocallyEnabled && !isHandedOff && !sensor.isCloneSource && sensor.recoveryHint.isNotBlank()) {
+                        Text(
+                            text = sensor.recoveryHint,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
                     }
 //                } // Close Column (content)
 //                } // Close Column (content)
@@ -3011,52 +3084,45 @@ fun SensorCard(
             // 15-minute History (Raw), so the same four modes switch between them.
             val isLibreStreamHistory = sensor.hasLibreHistoryLane
             if (sensor.supportsDisplayModes || isLibreStreamHistory) {
-                Text(
-                    stringResource(R.string.data_mode),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                val modeLabels = if (isLibreStreamHistory) listOf(
-                    stringResource(R.string.streamname),
-                    stringResource(R.string.historyname),
-                    stringResource(R.string.stream_history_mode),
-                    stringResource(R.string.history_stream_mode)
-                ) else listOf(
-                    stringResource(R.string.auto),
-                    stringResource(R.string.raw),
-                    stringResource(R.string.auto_raw),
-                    stringResource(R.string.raw_auto)
-                )
-                ConnectedButtonGroup(
-                    options = modeLabels.indices.toList(),
-                    selectedOption = sensor.viewMode,
-                    onOptionSelected = { viewModel.setCalibrationMode(sensor.serial, it) },
-                    labelText = { modeLabels[it] },
-                    label = {
-                        Text(
-                            text = modeLabels[it],
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier
-                        )
-                    },
+                var showDataModeHelp by remember(sensor.serial) { mutableStateOf(false) }
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedContentColor = MaterialTheme.colorScheme.onPrimary,
-                    unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurface
-                )
-                if (isLibreStreamHistory) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        stringResource(R.string.libre_history_mode_caption),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        stringResource(R.string.data_mode),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isLibreStreamHistory) {
+                        IconButtonTooltip(stringResource(R.string.helpname)) {
+                            IconButton(onClick = { showDataModeHelp = true }, shapes = IconButtonDefaults.shapes()) {
+                                Icon(Symbols.Info, contentDescription = stringResource(R.string.helpname))
+                            }
+                        }
+                    }
+                }
+                if (!isLibreStreamHistory) Spacer(modifier = Modifier.height(16.dp))
+                if (isLibreStreamHistory && showDataModeHelp) {
+                    AlertDialog(
+                        onDismissRequest = { showDataModeHelp = false },
+                        title = { Text(stringResource(R.string.data_mode)) },
+                        text = { Text(stringResource(R.string.libre_history_mode_caption)) },
+                        confirmButton = {
+                            TextButton(
+                                onClick = { showDataModeHelp = false },
+                                shapes = ButtonDefaults.shapes(),
+                                contentPadding = ButtonDefaults.TextButtonContentPadding
+                            ) { Text(stringResource(R.string.close)) }
+                        }
                     )
                 }
+                SensorDataModeChoices(
+                    isLibreStreamHistory = isLibreStreamHistory,
+                    selectedMode = sensor.viewMode,
+                    onModeSelected = { viewModel.setCalibrationMode(sensor.serial, it) }
+                )
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Both managed algorithms replace the Auto lane; pure Raw hides this entry.
@@ -3070,6 +3136,7 @@ fun SensorCard(
                             4 -> R.string.sibionics_balanced_algorithm
                             6 -> R.string.sibionics_responsive_algorithm
                             8 -> R.string.sibionics_adaptive_v2
+                            10 -> R.string.sibionics_adaptive_v3
                             else -> R.string.sibionics_stock_algorithm_desc
                         }
                     )
@@ -3379,18 +3446,15 @@ fun SensorCard(
                     ) {
                         Row(
                             modifier = Modifier
-                                // The content column starts after the 4 dp sensor rail and has
-                                // another 16 dp inset. Expand asymmetrically through both while
-                                // keeping the row contents on the original 20/16 dp grid.
-                                .requiredWidth(maxWidth + 36.dp)
-                                .offset(x = (-2).dp)
+                                // Keep the entire card width tappable, including both insets.
+                                .requiredWidth(maxWidth + 32.dp)
                                 .toggleable(
                                     value = isAutoResetEnabled,
                                     role = Role.Switch,
                                     onValueChange = ::setAutoResetEnabled,
                                 )
                                 .heightIn(min = 56.dp)
-                                .padding(start = 20.dp, end = 16.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // Long labels (de: "Automatisches Zurücksetzen") wrap to a second

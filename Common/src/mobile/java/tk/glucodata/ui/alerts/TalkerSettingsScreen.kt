@@ -2,6 +2,9 @@
 
 package tk.glucodata.ui.alerts
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import tk.glucodata.ui.components.ExpressiveTextField
 import tk.glucodata.ui.SettingsSearchAnchors
 import androidx.compose.material3.TimePickerDefaults
 import tk.glucodata.ui.components.IconButtonTooltip
@@ -50,7 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -90,6 +92,7 @@ import tk.glucodata.ui.components.IconTile
 import tk.glucodata.MainActivity
 import tk.glucodata.Natives
 import tk.glucodata.R
+import tk.glucodata.SensorConnectionSound
 import tk.glucodata.SpeakSchedule
 import tk.glucodata.Talker
 import tk.glucodata.VoiceAudioBoost
@@ -342,8 +345,9 @@ fun TalkerSettingsScreen(navController: NavController) {
                     onCheckedChange = { persist(uiState.copy(speakAlarms = it)) },
                     icon = Symbols.NotificationsActiveFilled,
                     iconTint = MaterialTheme.colorScheme.error,
-                    position = CardPosition.BOTTOM
+                    position = CardPosition.MIDDLE
                 )
+                SensorConnectionChimeRow()
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -623,6 +627,25 @@ fun TalkerSettingsScreen(navController: NavController) {
 }
 
 @Composable
+internal fun SensorConnectionChimeRow() {
+    val context = LocalContext.current
+    var enabled by remember(context) { mutableStateOf(SensorConnectionSound.isEnabled(context)) }
+    SettingsSwitchItem(
+        title = stringResource(R.string.voice_sensor_connection_sound),
+        subtitle = stringResource(R.string.voice_sensor_connection_desc),
+        searchAnchor = SettingsSearchAnchors.forRow(R.string.voice_sensor_connection_sound),
+        checked = enabled,
+        onCheckedChange = {
+            SensorConnectionSound.setEnabled(context, it)
+            enabled = it
+        },
+        icon = Symbols.BluetoothConnectedFilled,
+        iconTint = MaterialTheme.colorScheme.secondary,
+        position = CardPosition.BOTTOM
+    )
+}
+
+@Composable
 private fun TalkerSummaryCard(
     headline: String,
     voiceLabel: String,
@@ -777,7 +800,7 @@ private fun NumericInputCard(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                ExpressiveTextField(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
@@ -786,7 +809,7 @@ private fun NumericInputCard(
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(onDone = { onDone() }),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = title }
                 )
             }
         }

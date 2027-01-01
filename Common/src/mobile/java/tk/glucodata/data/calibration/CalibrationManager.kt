@@ -49,11 +49,14 @@ object CalibrationManager {
         (tk.glucodata.chart.MainSensorOwnership.DEFAULT_SEAL_GRACE_MS / 3_600_000L).toInt()
     private const val KEY_VISUAL_CONTINUITY = "calibration_visual_continuity"
     private const val KEY_CALIBRATE_FROM_JOURNAL = "calibration_from_journal_bg"
+    private const val KEY_AUTO_METER_CALIBRATION = "calibration_auto_meter_stable"
     private const val KEY_JOURNAL_DISMISSED_TIMESTAMPS = "calibration_journal_dismissed_timestamps"
     private const val KEY_KEEP_DISABLED_HISTORY = "calibration_keep_disabled_history"
     private const val KEY_WEIGHT_MODE = "calibration_weight_mode"
     private const val KEY_PROFILE_REVISION_PREFIX = "calibration_profile_revision_"
+    private const val KEY_WATCH_CLONE_STRIPPED_PREFIX = "calibration_watch_clone_stripped_"
     private const val KEY_POINT_ADDED_AT_PREFIX = "calibration_point_added_at_"
+    private const val KEY_HISTORICAL_COPY_ARRIVALS_PREFIX = "historical_calibration_copy_arrivals_"
     private const val KEY_POINT_SWITCHES_PREFIX = "calibration_point_switches_"
     private val calibrationLoadOrder = CalibrationLoadOrder()
     private const val HOUR_MS = 3_600_000.0
@@ -178,6 +181,7 @@ object CalibrationManager {
         val revision: Long,
         val tuning: CalibrationTuning,
         val applyToPast: Boolean,
+        val historyGraceMs: Long?,
     )
 
     private data class IntegratedContextCacheKey(
@@ -202,6 +206,9 @@ object CalibrationManager {
     
     // Reactive list of calibrations
     private val _calibrations = MutableStateFlow<List<CalibrationEntity>>(emptyList())
+    // Authoritative DAO snapshot, before display-unit conversion. Published
+    // under boundaryLock alongside the same accepted display snapshot.
+    private var storedCalibrationRows = emptyList<CalibrationEntity>()
     val calibrations: StateFlow<List<CalibrationEntity>>
         get() {
             ensureCalibrationStateLoaded()
@@ -252,6 +259,9 @@ object CalibrationManager {
 
     private val _calibrateFromJournal = MutableStateFlow(false)
     val calibrateFromJournal: StateFlow<Boolean> = _calibrateFromJournal
+
+    private val _autoMeterCalibration = MutableStateFlow(false)
+    val autoMeterCalibration: StateFlow<Boolean> = _autoMeterCalibration
 
     private val _weightMode = MutableStateFlow(CalibrationWeightMode.FRESH)
     val weightMode: StateFlow<CalibrationWeightMode> = _weightMode
@@ -323,7 +333,11 @@ object CalibrationManager {
             .takeIf { it in DISPLAY_SEAL_GRACE_HOURS_CHOICES }
             ?: DEFAULT_DISPLAY_SEAL_GRACE_HOURS
         _visualContinuity.value = prefs.getBoolean(KEY_VISUAL_CONTINUITY, true)
-        _calibrateFromJournal.value = prefs.getBoolean(KEY_CALIBRATE_FROM_JOURNAL, false)
+        _autoMeterCalibration.value = prefs.getBoolean(KEY_AUTO_METER_CALIBRATION, false)
+        // The two journal modes are exclusive (see setAutoMeterCalibration); if an
+        // older build or an import left both on, the narrower guarded mode wins.
+        _calibrateFromJournal.value = !_autoMeterCalibration.value &&
+            prefs.getBoolean(KEY_CALIBRATE_FROM_JOURNAL, false)
         _weightMode.value = CalibrationWeightMode.fromStorage(
             prefs.getString(KEY_WEIGHT_MODE, CalibrationWeightMode.FRESH.storageValue)
         )
@@ -365,13 +379,14 @@ object CalibrationManager {
                 runBlocking(Dispatchers.IO) {
                     migrateCalibrationSensorIdsIfPossible()
                     dao.labelLegacyUnits(if (Applic.unit == 1) 1 else 0)
-                    dao.getAllSync().map { it.inUnit(Applic.unit) }
+                    dao.getAllSync()
                 }
             }.onFailure {
                 Log.w(TAG, "Failed to load calibrations for background access", it)
             }.getOrNull() ?: return false
             synchronized(boundaryLock) {
-                _calibrations.value = relabelBeforeBoundaries(list)
+                storedCalibrationRows = relabelBeforeBoundaries(list)
+                _calibrations.value = storedCalibrationRows.map { it.inUnit(Applic.unit) }
                 calibrationStateLoaded = true
             }
             invalidateComputationCache("ensureCalibrationStateLoaded")
@@ -817,9 +832,33 @@ object CalibrationManager {
         prefs.edit().putLong(profileRevisionKey(sensorId), revision).apply()
     }
 
+    private fun watchCloneStrippedKey(sensorId: String) = KEY_WATCH_CLONE_STRIPPED_PREFIX + sensorId
+
+    private fun isWatchCloneStripped(sensorId: String): Boolean {
+        if (!::prefs.isInitialized || sensorId.isBlank()) return false
+        return prefs.all.any { (key, value) ->
+            value == true && key.startsWith(KEY_WATCH_CLONE_STRIPPED_PREFIX) &&
+                sensorMatches(key.removePrefix(KEY_WATCH_CLONE_STRIPPED_PREFIX), sensorId)
+        }
+    }
+
+    private fun setWatchCloneStripped(sensorId: String, stripped: Boolean) {
+        if (!::prefs.isInitialized || sensorId.isBlank()) return
+        val editor = prefs.edit()
+        prefs.all.keys.filter {
+            it.startsWith(KEY_WATCH_CLONE_STRIPPED_PREFIX) &&
+                sensorMatches(it.removePrefix(KEY_WATCH_CLONE_STRIPPED_PREFIX), sensorId)
+        }.forEach(editor::remove)
+        if (stripped) editor.putBoolean(watchCloneStrippedKey(sensorId), true)
+        editor.apply()
+    }
+
     /** How recent this device's calibration profile for [sensorId] is. */
-    private fun localProfileRevision(sensorId: String): Long {
-        val newestRow = _calibrations.value
+    private fun localProfileRevision(
+        sensorId: String,
+        rows: List<CalibrationEntity> = _calibrations.value,
+    ): Long {
+        val newestRow = rows
             .asSequence()
             .filter { it.journalEntryId == null && sensorMatches(it.sensorId, sensorId) }
             .maxOfOrNull { it.timestamp } ?: 0L
@@ -832,6 +871,7 @@ object CalibrationManager {
     /** Marks the local profile as the newest one, so peers stop overwriting it. */
     private fun bumpProfileRevision(sensorId: String) {
         if (!::prefs.isInitialized || sensorId.isBlank()) return
+        setWatchCloneStripped(sensorId, false)
         setStoredProfileRevision(
             sensorId,
             MirrorCalibrationProfilePolicy.nextRevision(
@@ -885,25 +925,48 @@ object CalibrationManager {
         return getValidPoints(isRawMode = isRawMode, sensorId = sensorId)
     }
 
-    private fun getHistoryAwarePointsForSensor(isRawMode: Boolean, sensorId: String): List<CalPoint> {
-        if (!_lockPastHistory.value || !_keepDisabledHistory.value) {
+    private fun getHistoryAwarePointsForSensor(
+        isRawMode: Boolean, sensorId: String, includeArrival: Boolean = false,
+    ): List<CalPoint> {
+        val includeDisabled = _lockPastHistory.value && _keepDisabledHistory.value
+        if (!includeArrival && !includeDisabled) {
             return getValidPoints(isRawMode = isRawMode, sensorId = sensorId)
         }
 
         ensureCalibrationStateLoaded()
         val normalizedSensorId = normalizeSensorId(sensorId)
-        return _calibrations.value
-            .asSequence()
+        val copiesByEffect = HashMap<String, List<Long>>()
+        val copiesSeen = HashMap<String, Int>()
+        val matchingPoints = _calibrations.value.asSequence()
             .filter { matchesMode(it, isRawMode) && sensorMatches(it.sensorId, normalizedSensorId) }
-            .map { p ->
+        // Identical effects share a timestamp. Visit the oldest inserted copy first;
+        // Room does not guarantee tie order when loading rows by timestamp alone.
+        val points = if (includeArrival) {
+            matchingPoints.sortedWith(compareByDescending<CalibrationEntity> { it.timestamp }.thenBy { it.id })
+        } else matchingPoints
+        return points
+            .mapNotNull { p ->
+                val arrivedAt = if (includeArrival) {
+                    val key = historicalCopyArrivalsKey(p)
+                    val arrivals = copiesByEffect.getOrPut(key) {
+                        CalibrationPointSwitches.parse(prefs.getString(key, null))
+                    }
+                    val index = copiesSeen.getOrDefault(key, 0)
+                    copiesSeen[key] = index + 1
+                    arrivals.getOrNull(index) ?: prefs.getLong(pointAddedAtKey(p), 0L)
+                } else 0L
+                // Disabled copies still own their occurrence slot, even when excluded
+                // from this fit. Skipping one earlier would backdate the next copy.
+                if (!includeDisabled && !p.isEnabled) return@mapNotNull null
                 CalPoint(
                     x = (if (isRawMode) p.sensorValueRaw else p.sensorValue).toDouble(),
                     y = p.userValue.toDouble(),
                     timestamp = p.timestamp,
-                    isEnabled = p.isEnabled
+                    isEnabled = p.isEnabled,
+                    arrivedAtMs = arrivedAt,
                 )
             }
-            .filter { it.x.isFinite() && it.x > 0.0 && it.y.isFinite() && it.y > 0.0 }
+            .filter { !includeDisabled || (it.x.isFinite() && it.x > 0.0 && it.y.isFinite() && it.y > 0.0) }
             .toList()
     }
     
@@ -1142,18 +1205,77 @@ object CalibrationManager {
      * are untouched either way.
      */
     fun setCalibrateFromJournal(enabled: Boolean) {
-        if (_calibrateFromJournal.value == enabled) return
-        _calibrateFromJournal.value = enabled
+        setJournalCalibrationModes(
+            calibrateFromJournal = enabled,
+            autoMeterCalibration = if (enabled) false else _autoMeterCalibration.value
+        )
+    }
+
+    /**
+     * Sets both journal-derived modes as one change and only then decides
+     * whether derived points are reconciled or purged. Restoring the two
+     * switches one after the other would pass through "both off" and queue
+     * a purge even when the restored state ends with a mode on; points
+     * older than the sync lookback could not be recreated afterwards.
+     *
+     * The modes are exclusive: with both on, the journal-wide mode would
+     * silently bypass the meter-only mode's stability and deviation
+     * guards, so a request for both resolves to the narrower mode, as
+     * restoring the switches in journal-then-meter order did before.
+     */
+    fun setJournalCalibrationModes(
+        calibrateFromJournal: Boolean,
+        autoMeterCalibration: Boolean
+    ) {
+        val journal = calibrateFromJournal && !autoMeterCalibration
+        if (_calibrateFromJournal.value == journal &&
+            _autoMeterCalibration.value == autoMeterCalibration
+        ) return
+        _calibrateFromJournal.value = journal
+        _autoMeterCalibration.value = autoMeterCalibration
         if (::prefs.isInitialized) {
-            prefs.edit().putBoolean(KEY_CALIBRATE_FROM_JOURNAL, enabled).apply()
+            prefs.edit()
+                .putBoolean(KEY_CALIBRATE_FROM_JOURNAL, journal)
+                .putBoolean(KEY_AUTO_METER_CALIBRATION, autoMeterCalibration)
+                .apply()
         }
-        Log.i(TAG, "Calibrate from journal BG: $enabled")
-        JournalCalibrationSync.onSettingChanged(enabled)
+        Log.i(
+            TAG,
+            "Journal calibration modes: journal=$journal, autoMeter=$autoMeterCalibration"
+        )
+        JournalCalibrationSync.onSettingChanged(journal || autoMeterCalibration)
     }
 
     fun shouldCalibrateFromJournal(): Boolean {
         ensureInitialized()
         return _calibrateFromJournal.value
+    }
+
+    /**
+     * The narrower companion to [setCalibrateFromJournal]: a reading pushed in
+     * by a connected Bluetooth meter becomes a calibration point on its own,
+     * but only when the CGM curve was stable at that moment and the meter and
+     * sensor values are not implausibly far apart (see
+     * [JournalCalibrationPolicy]). Anything else stays a journal entry only and
+     * can still be calibrated by hand. Off by default; switching it off removes
+     * the points it derived unless "calibrate from BG entries" still wants them.
+     */
+    fun setAutoMeterCalibration(enabled: Boolean) {
+        setJournalCalibrationModes(
+            calibrateFromJournal = if (enabled) false else _calibrateFromJournal.value,
+            autoMeterCalibration = enabled
+        )
+    }
+
+    fun shouldAutoMeterCalibration(): Boolean {
+        ensureInitialized()
+        return _autoMeterCalibration.value
+    }
+
+    /** Either journal-derived calibration mode is on, so sync passes must run. */
+    fun shouldSyncJournalCalibrations(): Boolean {
+        ensureInitialized()
+        return _calibrateFromJournal.value || _autoMeterCalibration.value
     }
 
     /**
@@ -1190,7 +1312,7 @@ object CalibrationManager {
     }
 
     private fun dismissJournalTimestamps(timestamps: Collection<Long>) {
-        if (timestamps.isEmpty() || !shouldCalibrateFromJournal()) return
+        if (timestamps.isEmpty() || !shouldSyncJournalCalibrations()) return
         persistDismissedJournalTimestamps(readDismissedJournalTimestamps() + timestamps)
     }
 
@@ -1283,8 +1405,36 @@ object CalibrationManager {
         // offering that empty profile so an offline peer can catch up later.
         prefs.all.keys.filter { it.startsWith(KEY_PROFILE_REVISION_PREFIX) }
             .mapTo(sensorIds) { it.removePrefix(KEY_PROFILE_REVISION_PREFIX) }
-        return sensorIds.map(::normalizeSensorId).filter { it.isNotBlank() }
+        return sensorIds.map(::normalizeSensorId)
+            .filter { it.isNotBlank() && !isWatchCloneStripped(it) }
             .distinct().sorted().toTypedArray()
+    }
+
+    /** A standalone watch cannot reproduce journal-derived calibrations on a
+     * remote Clone follower from the manual profile alone. The regular Clone
+     * profile is still valid for peers that derive their own points from journal.
+     * Do not turn a missing exact Wear source profile into an empty profile. */
+    internal fun exportWearCloneProfileForSensorAsJson(sensorId: String): String? = synchronized(mirrorProfileLock) {
+        if (!ensureCalibrationStateLoaded()) return null
+        val target = normalizeSensorId(sensorId).takeIf { it.isNotBlank() } ?: return null
+        val (snapshot, revision) = synchronized(boundaryLock) {
+            storedCalibrationRows to localProfileRevision(target, storedCalibrationRows)
+        }
+        val rows = snapshot.filter { sensorMatches(it.sensorId, target) }
+        val retainDisabled = _lockPastHistory.value && _keepDisabledHistory.value
+        val journalAffectsCalibration = listOf(false, true).any { raw ->
+            if (!isEnabledForMode(raw, target)) false else {
+                val lane = rows.filter { matchesMode(it, raw) }
+                lane.any { it.journalEntryId != null && it.isEnabled } ||
+                    (retainDisabled && lane.any { it.isEnabled } &&
+                        lane.any { it.journalEntryId != null && !it.isEnabled })
+            }
+        }
+        if (journalAffectsCalibration) return null
+        // The display cache already converted these rows and may have lost
+        // Float precision after repeated unit toggles. The WCS profile is
+        // canonical mg/dL directly from the accepted stored-value snapshot.
+        return serializeProfile(target, true, 0, snapshot, revision)
     }
 
     fun exportProfileForSensorAsJson(
@@ -1294,20 +1444,28 @@ object CalibrationManager {
         val normalizedSensorId = normalizeSensorId(sensorId)
         if (normalizedSensorId.isBlank()) return null
         ensureCalibrationStateLoaded()
+        if (forMirror && isWatchCloneStripped(normalizedSensorId)) return null
+        return serializeProfile(normalizedSensorId, forMirror,
+            if (Applic.unit == 1) 1 else 0, _calibrations.value, localProfileRevision(normalizedSensorId))
+    }
 
+    private fun serializeProfile(
+        normalizedSensorId: String,
+        forMirror: Boolean,
+        exportUnit: Int,
+        snapshot: List<CalibrationEntity>,
+        revision: Long,
+    ): String {
         // Journal-derived points are left out on purpose: the receiving device
         // derives its own from the journal it already syncs, and a copied one
         // would outlive the entry it came from — no entry to track it back to.
-        val rows = _calibrations.value
+        val rows = snapshot
             .filter { it.journalEntryId == null && sensorMatches(it.sensorId, normalizedSensorId) }
             .sortedByDescending { it.timestamp }
-
-        val exportUnit = if (Applic.unit == 1) 1 else 0
         val root = JSONObject()
         root.put("version", 2)
         root.put("units", if (exportUnit == 1) "mmol/L" else "mg/dL")
         root.put("sensorId", normalizedSensorId)
-        val revision = localProfileRevision(normalizedSensorId)
         // The wire profile's creation stamp follows the revision, not the
         // serialization time. Explicit user exports retain the current time.
         root.put("createdAt", if (forMirror) revision else System.currentTimeMillis())
@@ -1506,13 +1664,16 @@ object CalibrationManager {
                 // the read and its number: a higher number has seen a newer table.
                 database.withTransaction {
                     dao.labelLegacyUnits(if (Applic.unit == 1) 1 else 0)
-                    calibrationLoadOrder.begin() to dao.getAllSync().map { it.inUnit(Applic.unit) }
+                    calibrationLoadOrder.begin() to dao.getAllSync()
                 }
             }
             val changed = synchronized(boundaryLock) {
                 if (!calibrationLoadOrder.mayApply(load)) return@synchronized false
-                val relabeled = relabelBeforeBoundaries(list)
-                if (calibrationStateLoaded && _calibrations.value == relabeled) return@synchronized false
+                val stored = relabelBeforeBoundaries(list)
+                val relabeled = stored.map { it.inUnit(Applic.unit) }
+                val storedChanged = stored != storedCalibrationRows
+                storedCalibrationRows = stored
+                if (calibrationStateLoaded && !storedChanged && _calibrations.value == relabeled) return@synchronized false
                 if (calibrationStateLoaded) {
                     _presentationRevision.value = null
                     unsettledChanges.addLast(_calibrations.value to relabeled)
@@ -1571,6 +1732,41 @@ object CalibrationManager {
 
     private fun pointAddedAtKey(point: CalibrationEntity) = KEY_POINT_ADDED_AT_PREFIX + pointKey(point)
 
+    private fun historicalCopyArrivalsKey(point: CalibrationEntity) =
+        KEY_HISTORICAL_COPY_ARRIVALS_PREFIX + normalizeSensorId(point.sensorId) +
+            "_" + CalibrationPointChanges.historicalEffectKey(point)
+
+    /** Identical copies are interchangeable to the fit, but their weights
+     * only accrue when each copy arrives. Keep the existing shared arrival
+     * untouched for record cleanup. Track counts, not Room IDs, which can
+     * all change during a profile replacement. Legacy copies keep their
+     * existing arrival; a reduction drops the most recent copy first. */
+    private fun updateHistoricalCopyArrivals(
+        editor: android.content.SharedPreferences.Editor,
+        before: List<CalibrationEntity>,
+        after: List<CalibrationEntity>,
+        now: Long,
+    ) {
+        val oldGroups = before.groupBy(::historicalCopyArrivalsKey)
+        val newGroups = after.groupBy(::historicalCopyArrivalsKey)
+        for (key in oldGroups.keys + newGroups.keys) {
+            val old = oldGroups[key].orEmpty()
+            val newCount = newGroups[key]?.size ?: 0
+            if (old.size == newCount) continue
+            val stored = prefs.getString(key, null)
+            if (newCount == 0) {
+                if (stored != null) editor.remove(key)
+            } else if (stored != null || newCount > 1) {
+                val prior = CalibrationPointSwitches.parse(stored)
+                val legacyArrival = old.firstOrNull()?.let { prefs.getLong(pointAddedAtKey(it), 0L) } ?: 0L
+                val arrivals = List(newCount) { index ->
+                    if (index < old.size) prior.getOrNull(index) ?: legacyArrival else now
+                }
+                editor.putString(key, CalibrationPointSwitches.encode(arrivals))
+            }
+        }
+    }
+
     private fun pointSwitchesKey(point: CalibrationEntity) = KEY_POINT_SWITCHES_PREFIX + pointKey(point)
 
     private fun pointSwitches(point: CalibrationEntity) =
@@ -1595,6 +1791,7 @@ object CalibrationManager {
         val switches = changes.gone.associateWith { pointSwitches(it) }
         val now = System.currentTimeMillis()
         prefs.edit().apply {
+            updateHistoricalCopyArrivals(this, before, after, now)
             // A second point at the same moment still needs the entry.
             val stillHeld = after.mapTo(HashSet()) { pointAddedAtKey(it) }
             changes.gone.filterNot { pointAddedAtKey(it) in stillHeld }.forEach {
@@ -1687,6 +1884,11 @@ object CalibrationManager {
             isRawMode = isRawMode,
             sensorValueStock = sensorValueStock.takeIf { it.isFinite() && it > 0f } ?: 0f
         )
+        // A reading pinned at the sensor's floor has no level, so an offset from it would shift every later one.
+        if (!isRawMode && tk.glucodata.IntegratedStockBaseline.isAtFloor(resolvedSensorId, timestamp)) {
+            Log.w(TAG, "Rejected calibration: $resolvedSensorId was at its floor at $timestamp")
+            return false
+        }
         withContext(Dispatchers.IO) { dao.insert(entity) }
         deferGlucoseAlertsUntilNextReading()
         loadCalibrations()
@@ -1950,6 +2152,7 @@ object CalibrationManager {
             unsettledChanges.clear()
             _presentationRevision.value = calibrationRevision
             calibrationStateLoaded = false
+            storedCalibrationRows = emptyList()
             _calibrations.value = emptyList()
         }
     }
@@ -1990,6 +2193,7 @@ object CalibrationManager {
         val changed = synchronized(boundaryLock) {
             if (sessionBoundaries.put(target, boundary) == boundary) return@synchronized false
             if (!calibrationStateLoaded) return@synchronized false // the loaders apply it when the rows arrive
+            storedCalibrationRows = relabelBeforeBoundaries(storedCalibrationRows)
             val current = _calibrations.value
             val relabeled = relabelBeforeBoundaries(current)
             if (relabeled == current) return@synchronized false
@@ -2085,14 +2289,25 @@ object CalibrationManager {
             )
         }
 
+        val incomingWatchCloneStripped = root.optBoolean("watchCloneStripped", false)
+        val localStripped = isWatchCloneStripped(targetSensorId)
         val incomingRevision = MirrorCalibrationProfilePolicy.incomingRevision(root)
         val localRevision = localProfileRevision(targetSensorId)
-        if (!MirrorCalibrationProfilePolicy.shouldApply(incomingRevision, localRevision)) {
+        // A Watch-Clone-stripped follower profile is read-only and intentionally bumps
+        // revision above the source phone's R to replace an earlier unstripped copy.
+        // If this follower later switches to ordinary bidirectional Clone against the
+        // source phone, allow the source phone's full non-stripped profile at R to
+        // supersede the stripped copy, and never offer the stripped copy back.
+        val allowReplacement = (!incomingWatchCloneStripped && localStripped) ||
+            MirrorCalibrationProfilePolicy.shouldApply(incomingRevision, localRevision)
+        if (!allowReplacement) {
             Log.i(
                 TAG,
                 "Kept local calibration profile for $targetSensorId: mirror revision $incomingRevision <= local $localRevision"
             )
-            if (MirrorCalibrationProfilePolicy.shouldOfferLocalBack(incomingRevision, localRevision)) {
+            if (!localStripped &&
+                MirrorCalibrationProfilePolicy.shouldOfferLocalBack(incomingRevision, localRevision)
+            ) {
                 // Ours is the newer profile — offer it back so the peer converges on it.
                 pushMirrorCalibrationProfile(targetSensorId)
             }
@@ -2114,6 +2329,7 @@ object CalibrationManager {
             )
         }
         setStoredProfileRevision(targetSensorId, incomingRevision)
+        setWatchCloneStripped(targetSensorId, incomingWatchCloneStripped)
         return result
     }
 
@@ -2203,7 +2419,16 @@ object CalibrationManager {
      * The instance is reused across rebuilds until a calibration or setting
      * changes, so a rebuild that adds one reading calibrates one reading.
      */
-    internal fun seriesCalibrator(isRawMode: Boolean, sensorIdOverride: String?): SeriesCalibrator? {
+    internal fun seriesCalibrator(
+        isRawMode: Boolean,
+        sensorIdOverride: String?,
+        historyGraceMs: Long? = null,
+    ): SeriesCalibrator? {
+        // Arrival metadata is written during settlement, not when the table is
+        // published. Never cache a partial cut of that metadata.
+        val historyRevision = if (historyGraceMs != null) {
+            _presentationRevision.value ?: return null
+        } else null
         val currentSensor = resolveSensorId(sensorIdOverride)
         if (!isEnabledForMode(isRawMode, currentSensor)) return null
         if (tk.glucodata.drivers.ManagedSensorRuntime.integratesUserCalibration(currentSensor, isRawMode)) {
@@ -2216,16 +2441,20 @@ object CalibrationManager {
             revision = calibrationRevision,
             tuning = tuning,
             applyToPast = _applyToPast.value,
+            historyGraceMs = historyGraceMs,
         )
         synchronized(seriesCalibrators) { seriesCalibrators[key] }?.let { return it }
-        val context = resolveCalibrationContext(isRawMode, currentSensor) ?: return null
+        val context = resolveCalibrationContext(isRawMode, currentSensor, includeArrival = historyGraceMs != null) ?: return null
         val calibrator = SeriesCalibrator(
             allPoints = context.allPoints,
             earliestPoint = context.earliestPoint,
             algorithm = context.algorithm.storageValue,
             tuning = tuning,
             applyToPast = key.applyToPast,
+            historyGraceMs = historyGraceMs,
         )
+        if (historyRevision != null &&
+            (historyRevision != key.revision || _presentationRevision.value != historyRevision)) return null
         synchronized(seriesCalibrators) {
             // Anything from an older revision is stale by definition; a handful
             // of (mode, sensor) instances is all that ever belongs here.
@@ -2487,11 +2716,12 @@ object CalibrationManager {
 
     private fun resolveCalibrationContext(
         isRawMode: Boolean,
-        sensorIdOverride: String?
+        sensorIdOverride: String?,
+        includeArrival: Boolean = false,
     ): CalibrationContext? {
         val currentSensor = resolveSensorId(sensorIdOverride)
         if (!isEnabledForMode(isRawMode, currentSensor)) return null
-        val allPoints = getHistoryAwarePointsForSensor(isRawMode = isRawMode, sensorId = currentSensor)
+        val allPoints = getHistoryAwarePointsForSensor(isRawMode = isRawMode, sensorId = currentSensor, includeArrival = includeArrival)
         val activePoints = allPoints.filter { it.isEnabled }
         if (activePoints.isEmpty()) {
             return null

@@ -2,6 +2,8 @@
 
 package tk.glucodata.ui.journal
 
+import tk.glucodata.ui.components.ExpressiveFieldDefaults
+import tk.glucodata.ui.components.ExpressiveTextField
 import tk.glucodata.ui.util.formatUiPercent
 
 import tk.glucodata.data.journal.JournalActionOrder
@@ -73,8 +75,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -251,6 +251,7 @@ fun buildJournalChartMarkers(
                     JournalIntensity.MODERATE -> 0.52f
                     JournalIntensity.LIGHT, null -> 0.42f
                 }
+                JournalEntryType.BLOOD_PRESSURE -> 0.26f
                 JournalEntryType.NOTE -> 0.32f
                 else -> null
             }
@@ -910,7 +911,8 @@ fun JournalEntrySheet(
                     }
                 }
 
-                // Imported from AAPS; no editor fields.
+                // Read-only imported types; never entered or edited in the journal sheet.
+                JournalEntryType.BLOOD_PRESSURE,
                 JournalEntryType.TEMP_BASAL -> Unit
             }
 
@@ -1386,6 +1388,7 @@ private fun JournalEntryDraft.normalizedForType(
             pairedAmountText = ""
         )
 
+        JournalEntryType.BLOOD_PRESSURE,
         JournalEntryType.NOTE,
         JournalEntryType.TEMP_BASAL -> copy(
             amountText = "",
@@ -1498,7 +1501,8 @@ internal fun JournalEntryDraft.toInput(
             )
         }
 
-        // Imported from AAPS; never entered or edited in the journal sheet.
+        // Read-only imported types; never entered or edited in the journal sheet.
+        JournalEntryType.BLOOD_PRESSURE,
         JournalEntryType.TEMP_BASAL -> null
     }
 }
@@ -1992,25 +1996,17 @@ private fun JournalTextField(
     label: String,
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
-    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
-    TextField(
+    ExpressiveTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         modifier = modifier.fillMaxWidth(),
+        keyboardOptions = keyboardOptions,
         singleLine = singleLine,
         maxLines = maxLines,
-        textStyle = MaterialTheme.typography.bodyLarge,
-        shape = RoundedCornerShape(20.dp),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-            errorIndicatorColor = Color.Transparent
-        )
     )
 }
 
@@ -2346,6 +2342,19 @@ private fun journalInlineChipContent(
                 label = label,
                 value = duration?.takeUnless { it == label },
                 detail = intensity.takeIf { it != null && it != label }
+            )
+        }
+
+        JournalEntryType.BLOOD_PRESSURE -> {
+            val reading = formatBloodPressureValue(entry.systolicMmHg, entry.diastolicMmHg, context)
+            val pulse = entry.pulseBpm?.let { context.getString(R.string.journal_bp_pulse_value, it) }
+            val sourceApp = entry.title.cleanJournalChipText()
+                ?.takeUnless { it == context.getString(R.string.journal_type_blood_pressure) }
+            JournalInlineChipContent(
+                label = reading ?: entry.title.cleanJournalChipText()
+                    ?: context.getString(R.string.journal_type_blood_pressure),
+                value = pulse,
+                detail = sourceApp ?: entry.note.cleanJournalChipText()
             )
         }
 
@@ -2908,13 +2917,13 @@ internal fun JournalStepperField(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        shape = RoundedCornerShape(if (prominent) 28.dp else 20.dp)
+        shape = ExpressiveFieldDefaults.shape
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = if (prominent) 12.dp else 12.dp,
+                    horizontal = 12.dp,
                     vertical = if (prominent) 8.dp else 12.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
@@ -2933,6 +2942,7 @@ internal fun JournalStepperField(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 64.dp)
+                        .semantics { contentDescription = label }
                         .onFocusChanged { focusState ->
                             field.onFocusChanged(focusState)
                             if (focusState.isFocused) onFocus()
@@ -2943,7 +2953,7 @@ internal fun JournalStepperField(
                     ),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     decorationBox = { innerTextField ->
                         Column(
                             modifier = Modifier
@@ -2968,7 +2978,7 @@ internal fun JournalStepperField(
                                         Text(
                                             text = placeholder ?: "0",
                                             style = MaterialTheme.typography.displaySmallEmphasized.copy(
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 textAlign = TextAlign.Center
                                             )
                                         )
@@ -3006,15 +3016,15 @@ internal fun JournalStepperField(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 64.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-                    shape = RoundedCornerShape(16.dp)
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = ExpressiveFieldDefaults.shape
                 ) {
                     BasicTextField(
                         value = field.value,
                         onValueChange = { field.onValueChange(it, onValueChange) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .heightIn(min = 56.dp)
                             .onFocusChanged(field::onFocusChanged),
                         textStyle = MaterialTheme.typography.titleLargeEmphasized.copy(
                             color = MaterialTheme.colorScheme.onSurface,
@@ -3022,10 +3032,10 @@ internal fun JournalStepperField(
                         ),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         decorationBox = { innerTextField ->
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -3033,15 +3043,14 @@ internal fun JournalStepperField(
                                     text = label,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    textAlign = TextAlign.Center
                                 )
                                 val amount: @Composable () -> Unit = {
                                     if (value.isBlank()) {
                                         Text(
                                             text = "0",
                                             style = MaterialTheme.typography.titleLargeEmphasized.copy(
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 textAlign = TextAlign.Center
                                             )
                                         )
@@ -3204,6 +3213,14 @@ private fun describeJournalEntry(
             ).joinToString(" · ")
         }
 
+        JournalEntryType.BLOOD_PRESSURE -> {
+            listOfNotNull(
+                formatBloodPressureValue(entry.systolicMmHg, entry.diastolicMmHg, context),
+                entry.pulseBpm?.let { context.getString(R.string.journal_bp_pulse_value, it) },
+                entry.note
+            ).joinToString(" · ")
+        }
+
         JournalEntryType.NOTE -> {
             entry.note ?: entry.title
         }
@@ -3223,6 +3240,7 @@ private fun journalMarkerBadge(type: JournalEntryType): String {
         JournalEntryType.CARBS -> "C"
         JournalEntryType.FINGERSTICK -> "B"
         JournalEntryType.ACTIVITY -> "A"
+        JournalEntryType.BLOOD_PRESSURE -> "P"
         JournalEntryType.NOTE -> "N"
         JournalEntryType.TEMP_BASAL -> "T"
     }
@@ -3245,6 +3263,17 @@ private fun journalMarkerDetail(
 
         JournalEntryType.ACTIVITY -> {
             entry.durationMinutes?.let { (context ?: Applic.app).getString(R.string.minutes_short_format, it) } ?: insulinPreset?.displayName.orEmpty()
+        }
+
+        JournalEntryType.BLOOD_PRESSURE -> {
+            val systolic = entry.systolicMmHg
+            val diastolic = entry.diastolicMmHg
+            if (systolic != null && diastolic != null) {
+                val base = "$systolic/$diastolic"
+                entry.pulseBpm?.let { "$base · $it" } ?: base
+            } else {
+                entry.title.take(10)
+            }
         }
 
         JournalEntryType.NOTE -> {
@@ -3338,12 +3367,22 @@ private fun String.trimTrailingLabel(): String {
     return trim().trimEnd(':').trim()
 }
 
+private fun formatBloodPressureValue(
+    systolicMmHg: Int?,
+    diastolicMmHg: Int?,
+    context: android.content.Context,
+): String? {
+    if (systolicMmHg == null || diastolicMmHg == null) return null
+    return context.getString(R.string.journal_bp_value_mmhg, systolicMmHg, diastolicMmHg)
+}
+
 private fun journalTypeIcon(type: JournalEntryType): ImageVector {
     return when (type) {
         JournalEntryType.INSULIN -> Symbols.VaccinesFilled
         JournalEntryType.CARBS -> Symbols.RestaurantFilled
         JournalEntryType.FINGERSTICK -> Symbols.BloodtypeFilled
         JournalEntryType.ACTIVITY -> Symbols.DirectionsRunFilled
+        JournalEntryType.BLOOD_PRESSURE -> Symbols.SpeedFilled
         JournalEntryType.NOTE -> Symbols.LabelFilled
         JournalEntryType.TEMP_BASAL -> Symbols.VaccinesFilled
     }
@@ -3355,6 +3394,7 @@ private fun JournalEntryType.labelRes(): Int {
         JournalEntryType.CARBS -> R.string.journal_type_food
         JournalEntryType.FINGERSTICK -> R.string.journal_type_fingerstick
         JournalEntryType.ACTIVITY -> R.string.journal_type_activity
+        JournalEntryType.BLOOD_PRESSURE -> R.string.journal_type_blood_pressure
         JournalEntryType.NOTE -> R.string.journal_type_note
         JournalEntryType.TEMP_BASAL -> R.string.journal_type_temp_basal
     }

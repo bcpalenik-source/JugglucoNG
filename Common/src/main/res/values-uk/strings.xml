@@ -1,7 +1,7 @@
 <resources>
     <string name="language">uk</string>
     <string name="languagename">Мова</string>
-    <string name="app_name">JugglucoNG</string>
+
 
     <string name="ok">OK</string>
     <string name="cancel">Скасувати</string>
@@ -15,7 +15,7 @@
     <string name="kerfstok_missing_message">Kerfstok не встановлено на годинник. Ви можете придбати його в магазині Garmin</string>
 
     <string name="alarm_description">Занадто низький або занадто високий рівень глюкози</string>
-    <string name="loss_description">Juggluco втратив контакт із датчиком</string>
+    <string name="loss_description">Glucy втратив контакт із датчиком</string>
     <string name="numalarm_description">Нагадування про дозу, їжу або фізичні вправи</string>
     <string name="notification_description">Повідомляє поточне значення глюкози</string>
     <string name="ongoing_description">Постійна програма</string>
@@ -214,7 +214,7 @@
  <string name="heartrate">Пульс</string>
  <string name="xdripbroadcast">Tрансляція в AAPS</string>
  <string name="sensorpermission">Для відображення пульсу потрібен дозвіл датчиків</string>
- <string name="sensorpermissionmessage">Налаштуйте це в Налаштуваннях пристрою, Програмах, Дозволах, Juggluco</string>
+ <string name="sensorpermissionmessage">Налаштуйте це в Налаштуваннях пристрою, Програмах, Дозволах, Glucy</string>
  <string name="floatglucose">Плав. глюкоза</string>
  <string name="floatglucoseshort">Плавати</string>
 
@@ -233,7 +233,7 @@
 
  <string name="finish">Припинити</string>
  <string name="finishsensormessage">Припиніть використовувати цей датчик для потокового передавання?</string>
- 
+
  <string name="email">E-Mail:</string>
  <string name="getaccountid">Отримати ID</string>
 
@@ -290,7 +290,7 @@
 <string name="system_ui">System UI</string>
 <string name="sensor">Датчик</string>
 <string name="settings">Параметри</string>
-<string name="aboutname">Аб Juggluco</string>
+<string name="aboutname">Аб Glucy</string>
 <string name="export">Експорт</string>
 <string name="mirror">Дзеркало</string>
 <string name="new_amount">Нова сума</string>
@@ -330,7 +330,7 @@
  <string name="resendwarning">Усі дані буде надіслано знову, що потребує часу та може мати наслідки для Libreview і Kerfstok</string>
  <string name="parseip">Помилка аналізу IP</string>
  <string name="toomanyhosts">Перевищено максимальну кількість хостів</string>
- <string name="senthosts">Juggluco надсилає максимум 6 хостам</string>
+ <string name="senthosts">Glucy надсилає максимум 6 хостам</string>
  <string name="clampnow">Тепер затискаємо</string>
  <string name="sendfrom">"Надіслати з: "</string>
  <string name="changestartbutton">Початок зміни</string>
@@ -370,7 +370,6 @@
     <string name="sensor_reading_age_minutes">%1$dм</string>
     <string name="select_unit">Виберіть одиницю</string>
     <string name="select_theme">Виберіть тему</string>
-    <string name="select_language">Виберіть мову</string>
     <string name="system_default">Як у системі</string>
 
     <!-- Debug Settings Strings -->
@@ -420,14 +419,14 @@
     <string name="amounts">Кількості</string>
     <string name="scans">Скани</string>
     <string name="stream">Потік</string>
-    
+
     <string name="exchanges">Надіслати/Отримати</string>
     <string name="duration_days">днів</string>
     <string name="sensor_state">Status</string>
 
     <!-- Newly Extracted Strings -->
     <string name="import_history">Імпортувати історію</string>
-    <string name="import_history_desc">Імпортувати дані глюкози з експорту JugglucoNG або CSV-файлу</string>
+    <string name="import_history_desc">Імпортувати дані глюкози з експорту Glucy або CSV-файлу</string>
     <string name="continue_without_sensor">Продовжити без датчика</string>
     <string name="continue_without_sensor_desc">Записуйте інсулін, їжу та пальцеві заміри в журнал</string>
     <string name="get_started_desc">Почніть з додавання вашого сенсора</string>
@@ -440,6 +439,8 @@
     <string name="batch_code_label">Код партії (10)</string>
     <string name="batch_code_supporting">Перший код на етикетці (8-16 симв.), напр. %1$s</string>
     <string name="serial_number_label">Серійний номер</string>
+    <string name="field_example">Наприклад, %1$s</string>
+    <string name="field_read_only">Лише для читання</string>
     <string name="serial_number_supporting">Другий код (10-20 симв.), напр. %1$s</string>
     <string name="confirm">Підтвердити</string>
     <string name="enter_transmitter_code">Введіть код передавача</string>
@@ -447,10 +448,10 @@
     <string name="transmitter_id_label">ID Передавача</string>
     <string name="transmitter_id_supporting">8-12 символів з етикетки передавача</string>
     <string name="scan_sensor_title">Сканувати QR-код</string>
-    <string name="scan_sensor_instruction">Скануйте QR-код на коробці вашого сенсора Sibionics.</string>
-    <string name="scan_sensor_instruction_sibionics2">Відскануйте код підключення на передавачі Sibionics 2 або виберіть передавач через Bluetooth нижче.</string>
-    <string name="scan_sensor_instruction_gs1procn">Відскануйте код етикетки GS1 Pro або виберіть датчик через Bluetooth нижче.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Китай) підключається через Bluetooth. Тримайте датчик поруч і виберіть його зі списку нижче.</string>
+    <string name="scan_sensor_instruction">Відскануйте QR-код на упаковці сенсора</string>
+    <string name="scan_sensor_instruction_sibionics2">Відскануйте код підключення на передавачі Sibionics 2 або виберіть його через Bluetooth нижче</string>
+    <string name="scan_sensor_instruction_gs1procn">Відскануйте QR-код з упаковки GS1 Pro, щоб активувати новий датчик\nBluetooth і ручне введення працюють лише для вже активованого датчика</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Китай) підключається через Bluetooth — тримайте датчик поруч і виберіть його зі списку нижче</string>
     <string name="scan_qr_button">Сканувати QR</string>
     <string name="select_gallery_button">Вибрати з Галереї</string>
     <string name="skip_fake_sensor">Пропустити (Вик. фіктивний сенсор)</string>
@@ -478,9 +479,9 @@
     <string name="export_history_title">Експорт Історії</string>
     <string name="export_history_sub">Зберегти показання в CSV або текст</string>
     <string name="import_history_title">Імпорт Історії</string>
-    <string name="import_history_sub">Відновити показання глюкози з експорту JugglucoNG або CSV-файлу</string>
+    <string name="import_history_sub">Відновити показання глюкози з експорту Glucy або CSV-файлу</string>
     <string name="import_no_glucose">У цьому файлі немає даних глюкози</string>
-    <string name="import_unsupported_file">Непідтримуваний файл. Виберіть експорт JugglucoNG або CSV-файл історії глюкози.</string>
+    <string name="import_unsupported_file">Непідтримуваний файл. Виберіть експорт Glucy або CSV-файл історії глюкози.</string>
     <string name="delete_reading_title">Видалити показання?</string>
     <string name="delete_reading_confirmation">Видалити це показання глюкози з локальної історії.</string>
     <string name="alert_sound">Звук Тривоги</string>
@@ -497,8 +498,10 @@
     <string name="data_smoothing_window_title">Вікно згладжування</string>
     <string name="data_smoothing_graph_only_title">Лише графік</string>
     <string name="data_smoothing_exchange_only_title">Лише передані показання</string>
-    <string name="data_smoothing_causal_title">Фільтр Калмана для поточного значення</string>
-    <string name="data_smoothing_causal_desc">Оцінює останнє показання лише за попередніми, тому воно потім не зсувається. Графік і Nightscout залишаються на вікні згладжування</string>
+    <string name="data_smoothing_causal_title">Фільтр Калмана</string>
+    <string name="data_smoothing_causal_desc">Згладжує кожне нове показання з урахуванням попередніх</string>
+    <string name="data_smoothing_method">Метод згладжування</string>
+    <string name="data_smoothing_average">Усереднення</string>
     <string name="data_smoothing_collapse_title">Менше показань</string>
     <string name="data_smoothing_collapse_summary_format">Кожні %1$d хв</string>
     <string name="preview_window_title">Вікно попереднього перегляду</string>
@@ -552,7 +555,7 @@
     <string name="scheduled_backup_acknowledge">Підтвердити й використовувати останню копію як базову</string>
     <string name="backup_integrity_channel">Попередження про цілісність копій</string>
     <string name="backup_integrity_channel_desc">Критичні попередження, якщо автоматична копія може містити значно менше даних</string>
-    <string name="backup_integrity_notification_title">Перевірте резервну копію JugglucoNG</string>
+    <string name="backup_integrity_notification_title">Перевірте резервну копію Glucy</string>
     <string name="backup_integrity_notification_text">Остання копія неочікувано зменшилася. Старіші копії збережено. Відкрийте налаштування резервного копіювання для перевірки.</string>
     <string name="export_everything">Усе</string>
     <string name="export_history_data_desc">Історія глюкози, записи журналу та профілі інсуліну</string>
@@ -568,7 +571,7 @@
     <string name="import_data">Імпорт Історії</string>
     <string name="import_data_desc">Завантажити бекап або файл Libreview</string>
     <string name="import_data_settings">Імпорт даних/налаштувань</string>
-    <string name="import_data_settings_desc">Відновити CSV історії або експорт JugglucoNG</string>
+    <string name="import_data_settings_desc">Відновити CSV історії або експорт Glucy</string>
     <string name="settings_import_confirm_title">Імпортувати налаштування?</string>
     <string name="settings_import_confirm_message">Це замінить налаштування програми, облікові дані, ключі пристроїв і конфігурацію mirror, а потім перезапустить програму.</string>
     <string name="settings_import_successful">Налаштування імпортовано. Перезапуск…</string>
@@ -684,6 +687,7 @@
     <string name="time_range_summary">%1$s - %2$s</string>
     <string name="volume_vibration_profile">Профіль гучності/вібрації</string>
     <string name="ICE">ICE</string>
+    <string name="glucy_former_name">Раніше JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Відскануйте матрицю даних на датчику Accu-Chek SmartGuide</string>
     <string name="accuchek_setup_title">Налаштування Accu-Chek</string>
@@ -823,8 +827,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre_setup_done">Готово</string>
     <string name="libre_setup_libreview_note_title">Libre 3 + LibreView</string>
     <string name="libre_setup_advanced_options_desc">Налаштуйте експериментальну поведінку сканування Libre 3 перед сполученням.</string>
+    <string name="libre2_global_nfc">Фонове NFC-сканування</string>
+    <string name="libre2_global_nfc_desc">Сканувати Libre 2, не відкриваючи додаток</string>
     <string name="libre3_nfc_command_title">Команда NFC для Libre 3</string>
-    <string name="libre3_nfc_command_desc">Оберіть, яку команду Juggluco надсилає під час NFC-сканування Libre 3</string>
+    <string name="libre3_nfc_command_desc">Оберіть, яку команду Glucy надсилає під час NFC-сканування Libre 3</string>
     <string name="libre3_nfc_command_auto">Авто</string>
     <string name="libre3_nfc_command_auto_desc">Використовувати стандартну поведінку Juggluco для сканування Libre 3</string>
     <string name="libre3_nfc_command_activate">A0 Активувати</string>
@@ -846,6 +852,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libreview_active_desc">Увімкнути завантаження LibreView</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">Показати поточний рівень глюкози</string>
+    <string name="libreview_current_desc">Нові показники можуть запускати надсилання.</string>
+    <string name="libreview_current_history">Історія надсилається в обох випадках.</string>
     <string name="libreview_desc">Синхронізація з Abbott LibreView</string>
     <string name="libreview_email">Електронна пошта</string>
     <string name="libreview_get_account_id">Отримати ідентифікатор облікового запису</string>
@@ -1017,7 +1025,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Непрозорість фону</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Введіть результат вимірювання глюкози з пальця</string>
     <string name="calibrate_sensor_timing_note">Не калібруйте протягом 2 годин після їжі або інсуліну.</string>
     <string name="calibration_with_mode">Калібрування (%1$s)</string>
     <string name="calibration_model_table_action">Відкрити дані калібрування</string>
@@ -1082,7 +1090,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disabled_calibrations_count">Вимкнені калібрування: %1$d</string>
     <string name="disabled_count">Вимкнено: %1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">Кінець: %1$s</string>
     <string name="export_failed_with_error">Помилка експорту: %1$s</string>
     <string name="gap_width_label">Ширина зазору</string>
     <string name="glucose_with_unit">Глюкоза (%1$s)</string>
@@ -1092,7 +1099,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mirror_error_with_code">Помилка дзеркала (%1$d)</string>
     <string name="new_calibration_with_mode">Нове калібрування (%1$s)</string>
     <string name="selected_count">Вибрано (%1$d)</string>
-    <string name="start_time_with_value">Початок: %1$s</string>
     <string name="vertical_offset_dp">Вертикальне зміщення: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1177,8 +1183,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="size_label">Розмір</string>
     <string name="sp_value">%1$d sp</string>
     <string name="font_weight_label">Товщина шрифту</string>
-    <string name="regular">Регулярний</string>
-    <string name="medium">Середній</string>
     <string name="DeviceList">Список пристроїв</string>
     <string name="GlucoseMeter">Глюкометр</string>
     <string name="GlucoseMeterList">Перелік глюкометрів</string>
@@ -1186,16 +1190,14 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="IOBhelp">Довідка IOB</string>
     <string name="NightPost">Нічний пост</string>
     <string name="Nightscouthelp">Допомога нічного розвідника</string>
-    <string name="about">Аб Juggluco</string>
+    <string name="about">Аб Glucy</string>
     <string name="active_positions_randomized">Активні позиції (рандомізовані)</string>
-    <string name="active_time_range">Діапазон активного часу</string>
     <string name="add_custom_sound">Додайте спеціальний звук</string>
     <string name="addconnection">Додати підключення</string>
     <string name="adjust_sensor_readings">Відрегулюйте показання датчика</string>
     <string name="advancedAlarmshelp">Розширена довідка про будильники</string>
     <string name="aidex_probe_scanning">Сканування пристроїв AiDex…</string>
     <string name="alarmhelp">Довідка про сигналізацію</string>
-    <string name="alert_name_example">напр. Феномен світанку</string>
     <string name="all_calibrations_cleared">Усі калібрування видалено</string>
     <string name="anchor">Якір</string>
     <string name="api_secret_label">Секрет API</string>
@@ -1247,7 +1249,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disturbhelp">Турбувати Довідка</string>
     <string name="dynamic_island_desc">Виріз док-станції для камери</string>
     <string name="dynamic_island_mode">Режим динамічного острова</string>
-    <string name="edit_alert">Редагувати сповіщення</string>
     <string name="edit_calibration_title">Редагувати калібрування</string>
     <string name="edit_connection">Редагувати підключення</string>
     <string name="enable_bluetooth_first">Спочатку ввімкніть Bluetooth</string>
@@ -1301,7 +1302,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="model">Модель</string>
     <string name="anytime_sensor_telemetry">Iw / Ib / T</string>
     <string name="nearbypermission">Дозвіл поблизу</string>
-    <string name="new_custom_alert">Нове спеціальне сповіщення</string>
     <string name="newamount">Нова сума</string>
     <string name="newlabelhelp">Довідка Newlabel</string>
     <string name="nightnumhelp">Допомога Nightnum</string>
@@ -1388,7 +1388,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="test_alert">Тестове сповіщення</string>
     <string name="text_alignment">Вирівнювання тексту</string>
     <string name="this_action_can_be_undone">Цю дію можна скасувати.</string>
-    <string name="threshold_mgdl">Порогове значення (мг/дл)</string>
     <string name="typography">Типографіка</string>
     <string name="unable_to_open_destination_file">Неможливо відкрити цільовий файл</string>
     <string name="unable_to_open_source_file">Неможливо відкрити вихідний файл</string>
@@ -1470,6 +1469,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="calibration_from_journal_title">Калібрувати за записами глюкози</string>
     <string name="calibration_from_journal_subtitle">Глюкоза крові з журналу — з глюкометра або введена вручну — теж стає точкою калібрування.</string>
     <string name="calibration_from_journal_badge">З журналу</string>
+    <string name="calibration_auto_meter_title">Автокалібрування з підключеного глюкометра</string>
+    <string name="calibration_auto_meter_subtitle">Показання підключеного глюкометра калібрує автоматично, але лише за стабільної глікемії та близько до значення датчика. Інакше воно лишається тільки в щоденнику. Увімкнення цього вимикає «Калібрувати за записами глюкози».</string>
     <string name="sibionics_ble_probe_title">Поруч Sibionics BLE (FF30)</string>
     <string name="sibionics_ble_probe_desc">Якщо датчик з’явився тут, Bluetooth працює. Для повного налаштування все одно краще сканувати QR.</string>
     <string name="sibionics_ble_probe_empty">Пристрої Sibionics FF30 поки не знайдено.</string>
@@ -1484,11 +1485,13 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_transport_gms_unavailable">Google Play Services unavailable; Wear transport is disabled.</string>
     <string name="wear_transport_reinit_desc">Force a fresh watch discovery and network sync cycle.</string>
     <string name="wear_watch_app_missing">Додаток для годинника відсутній</string>
-    <string name="wear_watch_app_missing_hint">Установіть Juggluco на цей годинник, потім натисніть оновити.</string>
+    <string name="wear_watch_app_missing_hint">Установіть Glucy на цей годинник, потім натисніть оновити.</string>
     <string name="wear_auto_sensor_switch">Автоматично перемикати датчик</string>
     <string name="wear_auto_sensor_switch_on_desc">Телефон і годинник самі передають датчик один одному, тож його зчитує той пристрій, що в зоні дії.</string>
     <string name="wear_auto_sensor_switch_off_desc">Датчик зчитує лише вибраний вами пристрій.</string>
     <string name="wear_direct_sensor_on_watch">Прямий датчик на годиннику</string>
+    <string name="wear_sensor_setup_rejected">Не вдалося підготувати датчик %1$s. Переконайтеся, що його налаштовано на годиннику, і спробуйте ще раз.</string>
+    <string name="wear_medtrum_setup_rejected">Не вдалося підготувати Medtrum %1$s. На годиннику можна налаштувати лише один Medtrum. Якщо ви більше не користуєтеся старим передавачем, натисніть і утримуйте його в розділі «Датчики» на годиннику та виберіть «Забути». Його показники також буде видалено з годинника. Потім спробуйте ще раз.</string>
     <string name="wear_direct_sensor_watch_desc">Годинник шукає датчик і перебирає Bluetooth після першого прийнятого показання.</string>
     <string name="wear_direct_sensor_phone_desc">Режим компаньйона: телефон сканує й надсилає показання.</string>
     <string name="wear_claim_state_phone_owns">Датчиком керує телефон</string>
@@ -1611,7 +1614,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="scanner_label">Сканер</string>
     <string name="setup_complete">Налаштування завершено</string>
     <string name="shortoff">Вимк</string>
-    <string name="startjuggluco">Juggluco запущено на телефоні?\n\nWIFI та Bluetooth увімкнено?</string>
+    <string name="startjuggluco">Glucy запущено на телефоні?\n\nWIFI та Bluetooth увімкнено?</string>
     <string name="status_raw_values_received">Підключено, отримано необроблені значення</string>
     <string name="status_waiting_for_data">Підключено, очікування даних…</string>
     <string name="status_sensor_not_found">Датчик не знайдено поблизу</string>
@@ -1628,7 +1631,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="veryhighglucoseshort">" Дуже ВИСОКИЙ!"</string>
     <string name="verylowglucoseshort">" Дуже НИЗЬКИЙ!"</string>
     <string name="mq_fetch_calibration_on_add">Відновити сесію виробника під час додавання</string>
-    <string name="mq_fetch_calibration_on_add_desc">Якщо доступний QR-код або збережені облікові дані Glutec, Juggluco спробує відновити стан сесії MQ під час налаштування.</string>
+    <string name="mq_fetch_calibration_on_add_desc">Якщо доступний QR-код або збережені облікові дані Glutec, Glucy спробує відновити стан сесії MQ під час налаштування.</string>
     <string name="mq_bootstrap_button">Відновити сесію виробника</string>
     <string name="mq_bootstrap_dialog_title">Відновити сесію виробника</string>
     <string name="mq_bootstrap_dialog_desc">Відновіть стан сесії виробника через Glutec. За потреби введіть тут QR-код датчика; акаунт, синхронізація й API налаштовуються в акаунті MQ / Glutec.</string>
@@ -1661,9 +1664,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_account_session_valid">Сесія дійсна</string>
     <string name="mq_account_session_invalid">Сесія недійсна</string>
     <string name="mq_manual_calibration_title">Ручне калібрування</string>
-    <string name="mq_manual_calibration_desc">Локально в Juggluco. Введіть значення глюкози з пальця у %1$s. Потрібен свіжий живий пакет MQ.</string>
+    <string name="mq_manual_calibration_desc">Калібрування діє лише в Glucy. Введіть результат вимірювання глюкози з пальця. Потрібен недавній показник MQ у реальному часі</string>
     <string name="mq_follower_title">Стеження Glutec</string>
-    <string name="mq_follower_desc">Стежте за іншим акаунтом Glutec через хмару виробника. Після ввімкнення Juggluco створить датчик-спостерігач лише для читання.</string>
+    <string name="mq_follower_desc">Стежте за іншим акаунтом Glutec через хмару виробника. Після ввімкнення Glucy створить датчик-спостерігач лише для читання.</string>
     <string name="mq_follower_account_label">Акаунт для стеження</string>
     <string name="mq_follower_account_desc">Введіть номер телефону або акаунт Glutec, за яким треба стежити.</string>
     <string name="mq_follower_enabled_summary">Стеження ввімкнено</string>
@@ -1697,6 +1700,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_friend_request_rejected_message">Запит на спільний доступ відхилено.</string>
     <string name="mq_friend_request_remark_format">Повідомлення: %1$s</string>
     <string name="journal_title">Журнал</string>
+    <string name="wear_journal_on_chart">Журнал на графіку</string>
     <string name="journal_gate_desc">Увімкнути журнал на головному екрані з позначками на графіку, швидкими діями та діапазонами дії інсуліну</string>
     <string name="predictive_simulation_title">Прогнозне моделювання</string>
     <string name="predictive_simulation_summary">Прогнозувати глюкозу за трендом, вуглеводами, кривими інсуліну та активністю</string>
@@ -1813,8 +1817,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="journal_show_tab_desc">Додає Журнал до нижньої навігації</string>
     <string name="journal_type_temp_basal">Тимчасовий базал</string>
     <string name="journal_dashboard_types_title">Показувати на головній</string>
-    <string name="journal_dashboard_types_desc">Приховані записи зникають лише з графіка та списку показів на головній. В IOB, COB, прогнозі та підказках дози вони й далі враховуються.</string>
-    <string name="journal_entry_types_order_desc">Меню + і меню додавання на графіку показують їх у цьому порядку. Перетягніть маркер, щоб перемістити.</string>
+    <string name="journal_hide_markers">Сховати позначки</string>
+    <string name="journal_show_markers">Показати позначки</string>
+    <string name="journal_chart_shortcut">Керування позначками</string>
+    <string name="journal_chart_shortcut_desc">Додати до меню графіка кнопку показу й приховування позначок</string>
+    <string name="journal_dashboard_types_desc">Перемикачі впливають лише на графік і список показів. Приховані записи враховуються в розрахунках.</string>
+    <string name="journal_entry_types_order_desc">Перетягуйте рядки, щоб змінити порядок в обох меню додавання.</string>
     <string name="journal_import_health_activity_desc">Додавати тренування та кроки до журналу</string>
     <string name="journal_section_main_screen">Головний екран</string>
     <string name="journal_section_dosing">Дозування</string>
@@ -1907,27 +1915,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="alignment_center">По центру</string>
     <string name="alignment_right">Праворуч</string>
     <string name="cgm_readiness_title">Перевірка системи</string>
-    <string name="cgm_readiness_dashboard_title">Налаштування CGM потребує уваги</string>
-    <string name="cgm_readiness_settings_desc">Перевірка Bluetooth, будильників, батареї, сповіщень і роботи у фоні</string>
-    <string name="cgm_readiness_ready_title">Система готова</string>
-    <string name="cgm_readiness_attention_title">Потребує уваги</string>
-    <string name="cgm_readiness_ready_body">Bluetooth, будильники, сповіщення та фонові налаштування виглядають готовими.</string>
-    <string name="cgm_readiness_attention_body">%1$d налаштувань потребують уваги, перш ніж доставка CGM буде повністю надійною.</string>
-    <string name="cgm_readiness_summary_body">%1$d пунктів можуть впливати на доставку із сенсора, будильники або фонові оновлення.</string>
-    <string name="cgm_readiness_setup_title">Перед налаштуванням сенсора</string>
-    <string name="cgm_readiness_setup_body">%1$d пунктів можуть блокувати сполучення, доставку, тривоги або фонові оновлення. Перевірте готовність перед продовженням.</string>
-    <string name="cgm_readiness_critical_count">%1$d критично</string>
-    <string name="cgm_readiness_warning_count">%1$d попередження</string>
-    <string name="cgm_readiness_attention_count">%1$d перевірити</string>
+    <string name="cgm_readiness_settings_desc">Дозволи та робота у фоновому режимі</string>
     <string name="cgm_readiness_status_ready">Готово</string>
     <string name="cgm_readiness_status_critical">Критично</string>
     <string name="cgm_readiness_status_warning">Попередження</string>
     <string name="cgm_readiness_status_recommended">Рекомендовано</string>
-    <string name="cgm_readiness_status_manual">Вручну</string>
     <string name="cgm_readiness_dismiss_action">Сховати</string>
     <string name="cgm_readiness_review_action">Перевірити</string>
-    <string name="cgm_readiness_fix_action">Виправити</string>
+    <string name="cgm_readiness_review_count">Перевірити (%1$d)</string>
     <string name="cgm_readiness_allow_action">Дозволити</string>
+    <string name="cgm_readiness_notification_permission_title">Дозвіл сповіщень</string>
+    <string name="cgm_readiness_overlay_not_needed_detail">Не потрібен, коли плаваюче вікно глюкози вимкнено</string>
     <string name="cgm_readiness_enable_bluetooth_action">Увімкнути Bluetooth</string>
     <string name="cgm_readiness_open_location_action">Відкрити геолокацію</string>
     <string name="cgm_readiness_open_notifications_action">Відкрити сповіщення</string>
@@ -1939,48 +1937,36 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="cgm_readiness_open_data_saver_action">Відкрити економію даних</string>
     <string name="cgm_readiness_open_nfc_action">Відкрити налаштування NFC</string>
     <string name="cgm_readiness_settings_unavailable">Цей екран налаштувань Android недоступний на цьому пристрої.</string>
-    <string name="cgm_readiness_bluetooth_title">Bluetooth-модуль</string>
-    <string name="cgm_readiness_bluetooth_ready_detail">Bluetooth увімкнено для потоку CGM.</string>
-    <string name="cgm_readiness_bluetooth_detail">Увімкніть Bluetooth, щоб Libre, Dexcom, Sibionics, AiDex, iCan, MQ та інші BLE-сенсори могли підключатися.</string>
+    <string name="cgm_readiness_bluetooth_off">Bluetooth вимкнено</string>
+    <string name="cgm_readiness_bluetooth_detail">Якщо Bluetooth вимкнено, датчики Bluetooth не зможуть підключитися</string>
     <string name="cgm_readiness_nearby_title">Дозвіл пристроїв поблизу</string>
-    <string name="cgm_readiness_nearby_ready_detail">Доступ до пристроїв поблизу дозволено для BLE-сканування та з’єднань.</string>
-    <string name="cgm_readiness_nearby_detail">Дозвольте Пристрої поблизу, щоб Android міг шукати та підключати Bluetooth CGM-передавачі.</string>
+    <string name="cgm_readiness_nearby_detail">Дозвольте доступ для підключення датчика</string>
     <string name="cgm_readiness_location_permission_title">Дозвіл геолокації для BLE</string>
-    <string name="cgm_readiness_location_permission_ready_detail">Дозвіл геолокації надано для старого BLE-сканування.</string>
-    <string name="cgm_readiness_location_permission_detail">Android 6-11 потребує дозвіл геолокації перед скануванням BLE-сенсорів.</string>
+    <string name="cgm_readiness_location_permission_detail">Android 6-11 потребує дозвіл геолокації перед скануванням BLE-сенсорів</string>
     <string name="cgm_readiness_location_services_title">Служби геолокації</string>
-    <string name="cgm_readiness_location_services_ready_detail">Служби геолокації увімкнені для старого BLE-сканування.</string>
-    <string name="cgm_readiness_location_services_detail">На Android 6-11 BLE-сканування може не працювати, якщо системну геолокацію вимкнено.</string>
-    <string name="cgm_readiness_notification_permission_title">Дозвіл сповіщень</string>
-    <string name="cgm_readiness_notification_permission_ready_detail">Дозвіл сповіщень надано.</string>
-    <string name="cgm_readiness_notification_permission_detail">Дозвольте сповіщення, щоб отримувати значення глюкози, втрату сигналу та тривоги.</string>
-    <string name="cgm_readiness_notifications_title">Сповіщення застосунку</string>
-    <string name="cgm_readiness_notifications_ready_detail">Сповіщення застосунку увімкнено.</string>
-    <string name="cgm_readiness_notifications_detail">Увімкніть сповіщення застосунку, щоб поточний статус глюкози та тривоги були видимі.</string>
+    <string name="cgm_readiness_location_services_detail">На Android 6-11 BLE-сканування може не працювати, якщо системну геолокацію вимкнено</string>
+    <string name="cgm_readiness_notifications_off">Сповіщення вимкнено</string>
+    <string name="cgm_readiness_notification_permission_detail">Ви можете пропустити сигнали тривоги про рівень глюкози та втрату сигналу</string>
+    <string name="cgm_readiness_notifications_title">Сповіщення</string>
     <string name="cgm_readiness_exact_alarm_title">Точні будильники</string>
-    <string name="cgm_readiness_exact_alarm_ready_detail">Планування точних будильників дозволено.</string>
-    <string name="cgm_readiness_exact_alarm_detail">Дозвольте точні будильники для надійних нагадувань, перевірок перепідключення та термінових тривог.</string>
+    <string name="cgm_readiness_exact_alarm_detail">Дозвольте точні будильники для надійних нагадувань, перевірок перепідключення та термінових тривог</string>
+    <string name="cgm_readiness_alarm_over_apps_title">Показ поверх інших застосунків</string>
+    <string name="cgm_readiness_alarm_over_apps_detail">Без цього дозволу тривога показується лише як сповіщення, коли ви користуєтеся іншим застосунком</string>
     <string name="cgm_readiness_full_screen_title">Повноекранні тривоги</string>
-    <string name="cgm_readiness_full_screen_ready_detail">Тривоги можуть будити заблокований екран.</string>
-    <string name="cgm_readiness_full_screen_detail">Без цього дозволу тривоги більше не будять заблокований екран і показуються лише як сповіщення. Android може відкликати його під час кожного оновлення застосунку — перевіряйте після оновлень.</string>
-    <string name="cgm_readiness_battery_title">Батарея без обмежень</string>
-    <string name="cgm_readiness_battery_ready_detail">Оптимізацію батареї Android вимкнено для цього застосунку.</string>
-    <string name="cgm_readiness_battery_detail">Вимкніть оптимізацію батареї, щоб фонові BLE, тривоги та мережева синхронізація не зупинялися.</string>
+    <string name="cgm_readiness_full_screen_detail">Без цього дозволу тривоги більше не будять заблокований екран і показуються лише як сповіщення. Android може відкликати його під час кожного оновлення застосунку — перевіряйте після оновлень</string>
+    <string name="cgm_readiness_battery_restricted">Використання заряду обмежено</string>
+    <string name="cgm_readiness_battery_unrestricted">Використання заряду без обмежень</string>
+    <string name="cgm_readiness_battery_detail">Android може призупинити отримання показань і роботу сигналів тривоги</string>
     <string name="cgm_readiness_dnd_title">Доступ Не турбувати</string>
-    <string name="cgm_readiness_dnd_ready_detail">Доступ DND дозволено для поведінки тривог.</string>
-    <string name="cgm_readiness_dnd_detail">Дозвольте DND, якщо термінові тривоги глюкози мають проходити крізь тихі режими.</string>
+    <string name="cgm_readiness_dnd_detail">Дозвольте DND, якщо термінові тривоги глюкози мають проходити крізь тихі режими</string>
     <string name="cgm_readiness_overlay_title">Плаваюче вікно глюкози</string>
-    <string name="cgm_readiness_overlay_not_needed_detail">Плаваюча глюкоза вимкнена, тому дозвіл накладання не потрібен.</string>
-    <string name="cgm_readiness_overlay_ready_detail">Дозвіл накладання доступний для Плаваючої глюкози.</string>
-    <string name="cgm_readiness_overlay_detail">Дозвольте показ поверх інших застосунків перед використанням Плаваючої глюкози.</string>
+    <string name="cgm_readiness_overlay_detail">Дозвольте показ поверх інших застосунків перед використанням Плаваючої глюкози</string>
     <string name="cgm_readiness_data_saver_title">Фонові дані</string>
-    <string name="cgm_readiness_data_saver_ready_detail">Економія даних не блокує мережу у фоні.</string>
-    <string name="cgm_readiness_data_saver_detail">Дозвольте фонові дані, якщо використовуєте Nightscout, mirror, годинники, синхронізацію follower або хмарні служби.</string>
+    <string name="cgm_readiness_data_saver_detail">Економія трафіку може блокувати обмін даними й синхронізацію</string>
     <string name="cgm_readiness_nfc_title">NFC для сканів Libre</string>
-    <string name="cgm_readiness_nfc_ready_detail">NFC увімкнено для сканів Libre.</string>
-    <string name="cgm_readiness_nfc_detail">Увімкніть NFC, якщо скануєте або запускаєте сенсори Libre телефоном.</string>
-    <string name="cgm_readiness_manufacturer_title">Фонові обмеження виробника</string>
-    <string name="cgm_readiness_manufacturer_detail">Перевірте батарею виробника, автозапуск, сон і фонову активність. Android не може повідомити про кожне специфічне для виробника блокування.</string>
+    <string name="cgm_readiness_nfc_detail">Увімкніть NFC, якщо скануєте або запускаєте сенсори Libre телефоном</string>
+    <string name="cgm_readiness_manufacturer_title">Робота у фоновому режимі</string>
+    <string name="cgm_readiness_manufacturer_detail">Якщо з вимкненим екраном показання зникають, перевірте налаштування енергозбереження й автозапуску</string>
     <string name="mirror_invalid_qr_data">Неправильні дані QR</string>
     <string name="mirror_host_error_hostname_too_long">Ім’я хоста задовге</string>
     <string name="mirror_host_error_database_busy">База даних зайнята, спробуйте ще раз</string>
@@ -2099,6 +2085,26 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="haptic_profile_steady">Рівна</string>
     <string name="haptic_profile_strong">Сильна</string>
     <string name="haptic_profile_escalating">Наростальна</string>
+    <string name="glucifer_delivery_failed">Помилка надсилання до Glucifer HA; очікується повторна спроба</string>
+    <string name="glucifer_not_acknowledged">Glucifer HA не підтвердив дані; очікується повторна спроба</string>
+    <string name="glucifer_qr_confirm">Використовувати приймач за адресою %1$s?</string>
+    <string name="glucifer_journal_help">Надсилає записи інсуліну та вуглеводів під час створення, зміни або видалення. Вимкнення очищує щоденник у Home Assistant після наступного успішного з’єднання.</string>
+    <string name="glucifer_journal_notes">Додавати примітки та записи нотаток</string>
+    <string name="glucifer_journal_failed">Отримання щоденника не підтверджено</string>
+    <string name="glucifer_description">Надсилати вибрані дані до Home Assistant</string>
+    <string name="glucifer_glucose_required">Глюкоза та час вимірювання надсилаються завжди. Нижче виберіть кожне додаткове поле та сповіщення.</string>
+    <string name="glucifer_delta">Зміна глюкози (5 хв)</string>
+    <string name="glucifer_rate">Швидкість зміни</string>
+    <string name="glucifer_raw">Необроблена глюкоза</string>
+    <string name="glucifer_auto">Автоматично відкалібрована глюкоза</string>
+    <string name="glucifer_fallback_help">Після цього часу без успішного надсилання поточних даних перевіряти зміни. Незмінені дані не надсилаються.</string>
+    <string name="glucifer_background_spacing_help">Обмежує швидкість надсилання фонових даних у черзі. Не запускає періодичні оновлення. Події в реальному часі мають пріоритет.</string>
+    <string name="glucifer_all_spacing_help">Задає паузу між поточними оновленнями та фоновими запитами. Оновлення в черзі чекають завершення паузи.</string>
+    <string name="glucifer_all_spacing_title">Пауза між усіма запитами</string>
+    <string name="glucifer_live_bypass_help">Увімкнено: нові показання, зміни щоденника та тривоги надсилаються швидко, не частіше разу на секунду. Вимкнено: до них також застосовується пауза нижче.</string>
+    <string name="glucifer_phone_battery">Рівень заряду телефона</string>
+    <string name="glucifer_sensor_id">Ідентифікатор сенсора</string>
+    <string name="glucifer_sensor_generation">Покоління сенсора</string>
     <string name="outbound_api_title">Призначення API</string>
     <string name="outbound_api_desc">Доставка до чат-ботів, webhook і екстрених SMS на основі пресетів</string>
     <string name="outbound_api_settings_title">Призначення API</string>
@@ -2106,11 +2112,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Призначення</string>
     <string name="outbound_api_add_destination">Додати призначення</string>
     <string name="outbound_api_no_destinations">Призначення не додано</string>
+    <string name="outbound_api_empty_hint">Надсилайте показники глюкози боту чи на вебхук, а сповіщення — через SMS.</string>
     <string name="outbound_api_delete_destination_message">%1$s буде видалено.</string>
     <string name="outbound_api_destination_name">Назва призначення</string>
     <string name="outbound_api_preset_custom_json">Власний webhook</string>
     <string name="outbound_api_preset_telegram">Бот Telegram</string>
-    <string name="outbound_api_preset_gluco_watch_vk">Пряме повідомлення VK</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Компактний GV</string>
     <string name="outbound_api_preset_vk">Текстове повідомлення VK</string>
     <string name="outbound_api_provider">Тип призначення</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2126,35 +2133,24 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_headers">Заголовки</string>
     <string name="outbound_api_headers_placeholder">Authorization: Bearer token</string>
     <string name="outbound_api_message_template">Шаблон повідомлення</string>
-    <string name="outbound_api_template_desc">Натисніть токен нижче, щоб вставити його.</string>
+    <string name="outbound_api_template_desc">Натисніть токен нижче, щоб вставити його</string>
     <string name="outbound_api_insulin_tokens">Типи інсуліну</string>
-    <string name="outbound_api_insulin_tokens_desc">Кожен активний тип інсуліну має токени для останньої дози, її часу, хвилин відтоді, залишку одиниць і суми за сьогодні.</string>
+    <string name="outbound_api_insulin_tokens_desc">Кожен активний тип інсуліну має токени для останньої дози, її часу, хвилин відтоді, залишку одиниць і суми за сьогодні</string>
     <string name="outbound_api_min_interval">Мінімальний інтервал (хвилини)</string>
-    <string name="outbound_api_min_interval_desc">0 надсилає кожне прийняте поточне показання.</string>
-    <string name="outbound_api_trigger">Тригер</string>
-    <string name="outbound_api_change_trigger">Змінити</string>
-    <string name="outbound_api_trigger_always">Кожне прийняте показання</string>
-    <string name="outbound_api_trigger_always_desc">Використовувати лише обмеження дублікатів та інтервалу.</string>
-    <string name="outbound_api_trigger_at_or_below">На нижньому порозі або нижче</string>
-    <string name="outbound_api_trigger_at_or_below_desc">Надсилати, коли глюкоза на нижньому значенні або нижче.</string>
-    <string name="outbound_api_trigger_at_or_above">На верхньому порозі або вище</string>
-    <string name="outbound_api_trigger_at_or_above_desc">Надсилати, коли глюкоза на верхньому значенні або вище.</string>
-    <string name="outbound_api_trigger_outside_range">Поза нижнім/верхнім діапазоном</string>
-    <string name="outbound_api_trigger_outside_range_desc">Надсилати, коли глюкоза перетинає будь-який поріг.</string>
-    <string name="outbound_api_trigger_low_threshold">Нижній поріг (%1$s)</string>
-    <string name="outbound_api_trigger_high_threshold">Верхній поріг (%1$s)</string>
-    <string name="outbound_api_trigger_summary_always">Кожне прийняте показання</string>
-    <string name="outbound_api_trigger_summary_low">На рівні %1$s %2$s або нижче</string>
-    <string name="outbound_api_trigger_summary_high">На рівні %1$s %2$s або вище</string>
-    <string name="outbound_api_trigger_summary_range">На рівні %1$s або нижче, або на рівні %2$s %3$s чи вище</string>
+    <string name="outbound_api_min_interval_desc">Введіть 0, щоб прибрати мінімальний інтервал</string>
+    <string name="outbound_api_trigger">Коли надсилати</string>
+    <string name="outbound_api_trigger_summary_always">Будь-який рівень глюкози</string>
+    <string name="outbound_api_trigger_summary_low">На рівні %1$s або нижче</string>
+    <string name="outbound_api_trigger_summary_high">На рівні %1$s або вище</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s або ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Бульбашка Telegram</string>
     <string name="outbound_api_bubble_refresh_title">Оновлювати на місці</string>
-    <string name="outbound_api_bubble_refresh_desc">У межах вікна оновлення редагувати ту саму бульбашку замість надсилання нової.</string>
+    <string name="outbound_api_bubble_refresh_desc">У межах вікна оновлення редагувати ту саму бульбашку замість надсилання нової</string>
     <string name="outbound_api_bubble_refresh_window">Вікно оновлення (хвилини)</string>
     <string name="outbound_api_bubble_suppress_title">Пропускати, якщо значення не змінилося</string>
-    <string name="outbound_api_bubble_suppress_desc">Не редагувати бульбашку, якщо останнє показання збігається з останнім надісланим значенням.</string>
+    <string name="outbound_api_bubble_suppress_desc">Не редагувати бульбашку, якщо останнє показання збігається з останнім надісланим значенням</string>
     <string name="outbound_api_bubble_stale_title">Показувати повідомлення про пропущене показання під час тиші</string>
-    <string name="outbound_api_bubble_stale_desc">Надсилати повідомлення про застаріле або пропущене показання, якщо нове показання не надійшло вчасно.</string>
+    <string name="outbound_api_bubble_stale_desc">Надсилати повідомлення про застаріле або пропущене показання, якщо нове показання не надійшло вчасно</string>
     <string name="outbound_api_bubble_stale_threshold">Поріг застарівання (хвилини)</string>
     <string name="outbound_api_bubble_missed_threshold">Поріг пропуску (хвилини)</string>
     <string name="outbound_api_decrease_value">Зменшити значення</string>
@@ -2179,7 +2175,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_format_json">JSON глюкози</string>
     <string name="api_source_format_gluco_watch">Компактний текст VK</string>
     <string name="api_source_poll_seconds">Інтервал опитування (секунди)</string>
-    <string name="api_source_poll_seconds_desc">Мінімум 30 секунд.</string>
+    <string name="api_source_poll_seconds_desc">Мінімум 30 секунд</string>
     <string name="api_source_status_idle">Джерело API неактивне</string>
     <string name="api_source_status_following">Отримання з джерела API</string>
     <string name="api_source_status_syncing">Оновлення джерела API</string>
@@ -2187,29 +2183,23 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_status_config_needed">Введіть URL джерела</string>
     <string name="api_source_status_no_readings">Показань API ще немає</string>
     <string name="api_source_status_sync_failed">Помилка синхронізації джерела API</string>
-    <string name="outbound_api_preset_sheet_title">Виберіть пресет призначення</string>
-    <string name="outbound_api_preset_custom_json_desc">POST нормалізованого JSON глюкози до будь-якого endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Надсилання тексту через Telegram Bot API. URL можна спрямувати на relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Надсилання компактного тексту GV через повідомлення спільноти VK</string>
-    <string name="outbound_api_preset_vk_desc">Надсилання читабельного тексту глюкози через повідомлення спільноти VK</string>
-    <string name="outbound_api_change_preset">Змінити</string>
-    <string name="outbound_api_telegram_recipient_help">Використовуйте числовий chat ID або @назву_каналу. Людина має спочатку написати боту.</string>
-    <string name="outbound_api_vk_recipient_help">Використовуйте числові ID користувачів або peer ID VK. Кожен отримувач має спочатку написати спільноті.</string>
-    <string name="outbound_api_url_template_help">Підтримує {token}; використовуйте relay URL, якщо api.telegram.org недоступний.</string>
-    <string name="api_source_preset">Пресет джерела</string>
-    <string name="api_source_preset_sheet_title">Виберіть пресет джерела</string>
+    <string name="outbound_api_telegram_recipient_help">Використовуйте числовий chat ID або @назву_каналу. Людина має спочатку написати боту</string>
+    <string name="outbound_api_vk_recipient_help">Використовуйте числові ID користувачів або peer ID VK. Кожен отримувач має спочатку написати спільноті</string>
+    <string name="outbound_api_url_template_help">Підтримує {token}; використовуйте relay URL, якщо api.telegram.org недоступний</string>
+    <string name="api_source_import_readings">Імпорт показників</string>
+    <string name="api_source_preset">Пресет</string>
     <string name="api_source_preset_custom_json">Власний JSON endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Опитування URL, який повертає нормалізовану JSON-схему глюкози.</string>
+    <string name="api_source_preset_custom_json_desc">Опитування URL, який повертає нормалізовану JSON-схему глюкози</string>
     <string name="api_source_preset_telegram">Оновлення Telegram-бота</string>
-    <string name="api_source_preset_telegram_desc">Опитує оновлення Telegram-бота та імпортує JSON або компактні GV-показники.</string>
+    <string name="api_source_preset_telegram_desc">Опитує оновлення Telegram-бота та імпортує JSON або компактні GV-показники</string>
     <string name="api_source_preset_vk_direct">Історія прямих повідомлень VK</string>
-    <string name="api_source_preset_vk_direct_desc">Опитування повідомлень VK та імпорт компактних показників GV.</string>
+    <string name="api_source_preset_vk_direct_desc">Опитування повідомлень VK та імпорт компактних показників GV</string>
     <string name="api_source_vk_token">Токен VK</string>
     <string name="api_source_vk_sender_id">ID відправника або peer ID</string>
-    <string name="api_source_vk_note">Використовує компактні повідомлення VK. Повідомлення старші за 24 години можуть зникати.</string>
+    <string name="api_source_vk_note">Використовує компактні повідомлення VK. Повідомлення старші за 24 години можуть зникати</string>
     <string name="api_source_telegram_token">Токен Telegram-бота</string>
     <string name="api_source_telegram_chat_ids">Дозволені chat ID</string>
-    <string name="api_source_telegram_note">Telegram зберігає оновлення бота до 24 годин. Укажіть один або кілька chat ID чи імен користувачів, повідомлення яких можна імпортувати.</string>
+    <string name="api_source_telegram_note">Telegram зберігає оновлення бота до 24 годин. Укажіть один або кілька chat ID чи імен користувачів, повідомлення яких можна імпортувати</string>
     <string name="sensor_display_select">Вибрати датчик для відображення</string>
     <string name="sensor_display_selected">Датчик вибрано для відображення</string>
     <!-- Ottai Setup Wizard -->
@@ -2577,12 +2567,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sensor_handover_multiple_text">Сенсор завершився, але активні кілька сенсорів-наступників. Автоматичну передачу пропущено; перемкніться вручну.</string>
     <string name="sensor_handover_successor_ready">Сенсор-наступник готовий; автоматична передача спрацює після завершення</string>
     <string name="nightscout_upload_iob">Надсилати активний інсулін</string>
-    <string name="nightscout_upload_iob_desc">Використовувати IOB Juggluco замість Nightscout</string>
+    <string name="nightscout_upload_iob_desc">Використовувати IOB Glucy замість Nightscout</string>
     <string name="journal_iob_source_remote">Значення з пристрою, що надсилає дані (Nightscout)</string>
     <string name="ottai_cloud_unbind_title">Назавжди відв’язати цей датчик?</string>
-    <string name="ottai_cloud_unbind_message">%1$s буде назавжди видалено з цього облікового запису Ottai. Обліковий запис більше не зможе отримати його облікові дані, а датчик більше не працюватиме в офіційному застосунку Ottai. Збережені в JugglucoNG облікові дані та стан датчика не зміняться. Цю дію неможливо скасувати.</string>
+    <string name="ottai_cloud_unbind_message">%1$s буде назавжди видалено з цього облікового запису Ottai. Обліковий запис більше не зможе отримати його облікові дані, а датчик більше не працюватиме в офіційному застосунку Ottai. Збережені в Glucy облікові дані та стан датчика не зміняться. Цю дію неможливо скасувати.</string>
     <string name="ottai_cloud_unbind_confirm">Відв’язати назавжди</string>
-    <string name="ottai_cloud_unbind_success">Датчик назавжди відв’язано від Ottai. Датчик і збережені дані в JugglucoNG не змінено.</string>
+    <string name="ottai_cloud_unbind_success">Датчик назавжди відв’язано від Ottai. Датчик і збережені дані в Glucy не змінено.</string>
     <string name="ottai_cloud_unbind_failed">Не вдалося відв’язати датчик від Ottai.</string>
     <string name="ottai_disconnect_forget_unbind">Видалити облікові дані й відв’язати</string>
     <string name="ottai_disconnect_forget_unbind_desc">Видаляє збережені ключі й відв’язує датчик від облікового запису Ottai. Підключити його знову не вдасться.</string>
@@ -2644,7 +2634,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">Екстрені SMS</string>
-    <string name="outbound_api_preset_sms_desc">Надсилати повідомлення людям, коли тривога лишилася без відповіді, значення стало критичним або зникла передача даних</string>
     <string name="sms_section_who">Про кого йдеться</string>
     <string name="sms_subject_name">Ім\'я</string>
     <string name="sms_subject_name_help">Додається на початок кожного повідомлення, наприклад «Мія: тривога НИЗЬКИЙ без відповіді».</string>
@@ -2670,8 +2659,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_alarm_types_desc">Лише вибрані тривоги можуть надіслати SMS.</string>
     <string name="sms_critical_title">Критичні значення</string>
     <string name="sms_critical_desc">Писати, коли глюкоза виходить за ці межі.</string>
-    <string name="sms_critical_low">Критично низький (%1$s)</string>
-    <string name="sms_critical_high">Критично високий (%1$s)</string>
+    <string name="sms_critical_low">Критично низький</string>
+    <string name="sms_critical_high">Критично високий</string>
     <string name="sms_critical_grace">Пільговий час (хв)</string>
     <string name="sms_critical_ignores_ack">Писати навіть після відхилення</string>
     <string name="sms_critical_ignores_ack_desc">Відхилити тривогу — не те саме, що купірувати гіпоглікемію.</string>
@@ -2698,7 +2687,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_max_per_hour">Максимум повідомлень на годину</string>
     <string name="sms_max_per_day">Максимум повідомлень на добу</string>
     <string name="sms_sent_today">Надіслано за останні 24 години: %1$d</string>
-    <string name="sms_permission_desc">Щоб цей напрямок працював, JugglucoNG потрібен дозвіл на надсилання SMS.</string>
+    <string name="sms_permission_desc">Щоб цей напрямок працював, Glucy потрібен дозвіл на надсилання SMS.</string>
     <string name="sms_permission_grant">Дозволити</string>
     <string name="sms_no_telephony">Цей пристрій не може надсилати SMS.</string>
     <string name="sms_preview_title">Попередній перегляд</string>
@@ -2716,7 +2705,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_event_no_data">Немає даних сенсора %1$d хв</string>
     <string name="sms_event_all_clear">Відбій</string>
     <string name="sms_event_relay">Оновлення (немає передачі даних)</string>
-    <string name="sms_event_test">Тестове повідомлення від JugglucoNG</string>
+    <string name="sms_event_test">Тестове повідомлення від Glucy</string>
     <string name="sms_body_no_reading">Показників ще немає</string>
 
     <!-- In-app updates (GitHub releases) -->
@@ -2756,13 +2745,13 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="app_updates_verifying_title">Перевірка завантаження</string>
     <string name="app_updates_verifying_body">Перевіряємо підпис і версію перед встановленням.</string>
     <string name="app_updates_ready_title">%1$s готова до встановлення</string>
-    <string name="app_updates_ready_body">Android попросить підтвердження. JugglucoNG закриється й відкриється знову; з’єднання з сенсорами відновиться саме.</string>
+    <string name="app_updates_ready_body">Android попросить підтвердження</string>
     <string name="app_updates_up_to_date_title">У вас остання версія</string>
     <string name="app_updates_last_checked">Остання перевірка: %1$s</string>
     <string name="app_updates_never_checked">ніколи</string>
     <string name="app_updates_error_title">Не вдалося перевірити оновлення</string>
-    <string name="app_updates_permission_title">Дозвольте встановлення з JugglucoNG</string>
-    <string name="app_updates_permission_body">Android потребує одноразового дозволу, щоб JugglucoNG міг встановити власне оновлення.</string>
+    <string name="app_updates_permission_title">Дозвольте встановлення з Glucy</string>
+    <string name="app_updates_permission_body">Android потребує одноразового дозволу, щоб Glucy міг встановити власне оновлення.</string>
     <string name="app_updates_permission_action">Відкрити налаштування</string>
     <string name="app_updates_unsupported_store_title">Оновлення надходять із магазину</string>
     <string name="app_updates_unsupported_store_body">Цю копію встановлено через %1$s, який сам керує оновленнями.</string>
@@ -2773,11 +2762,11 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="app_updates_error_parse">Джерело оновлень повернуло неочікувану відповідь.</string>
     <string name="app_updates_error_no_artifact">В останньому випуску немає файлу для цієї збірки.</string>
     <string name="app_updates_error_checksum">Завантажений файл не збігся з контрольною сумою та був видалений.</string>
-    <string name="app_updates_error_signature">Завантажений APK підписано іншим ключем, тому його видалено. Встановлюйте JugglucoNG лише з офіційної сторінки випусків.</string>
+    <string name="app_updates_error_signature">Завантажений APK підписано іншим ключем, тому його видалено. Встановлюйте Glucy лише з офіційної сторінки випусків.</string>
     <string name="app_updates_error_package">Завантажений APK належить іншому застосунку.</string>
     <string name="app_updates_error_downgrade">Цей випуск не новіший за встановлену версію.</string>
     <string name="app_updates_error_storage">Недостатньо вільного місця для завантаження.</string>
-    <string name="app_updates_error_install_permission">JugglucoNG ще не має дозволу встановлювати застосунки.</string>
+    <string name="app_updates_error_install_permission">Glucy ще не має дозволу встановлювати застосунки.</string>
     <string name="app_updates_error_install_failed">Встановлення не завершено.</string>
     <string name="app_updates_error_cancelled">Встановлення скасовано.</string>
     <string name="app_updates_source_title">Джерело оновлень</string>
@@ -2846,6 +2835,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <string name="status_watch_reading">Годинник зчитує цей сенсор</string>
     <string name="return_sensor_to_phone">Повернути датчик на телефон</string>
+    <string name="sibionics_v3_return_to_phone">Поверніть датчик на телефон і вимкніть автоматичне перемикання перед зміною Adaptive V3.</string>
     <string name="clone_take_over_sensor">Забрати датчик</string>
     <string name="clone_return_sensor_to_sender">Повернути датчик відправнику</string>
     <string name="wear_prediction_title">Прогноз</string>
@@ -2945,6 +2935,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="quiet_window_select_end_time">Без звуку до</string>
     <string name="sibionics_adaptive_v2">Adaptive V2 (експериментально)</string>
     <string name="sibionics_adaptive_v2_desc">Незалежна оцінка стану сенсора з імовірним діапазоном</string>
+    <string name="sibionics_adaptive_v3">Adaptive V3 (експериментально, без алгоритму виробника)</string>
+    <string name="sibionics_adaptive_v3_desc">Відкрита фізична модель з імовірним діапазоном</string>
     <string name="glucose_likely_range">Імовірний діапазон</string>
     <string name="glucose_likely_range_value">імовірний діапазон %1$s–%2$s</string>
     <string name="glucose_estimated">Оцінка глюкози</string>
@@ -3088,7 +3080,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wearos_config_title">Налаштування Wear OS</string>
     <string name="watch_status_section">Стан годинника</string>
     <string name="watch_none_found">Годинників Wear OS не знайдено</string>
-    <string name="watch_none_found_hint">Відкрийте Juggluco на годиннику, потім натисніть «Оновити»</string>
+    <string name="watch_none_found_hint">Відкрийте Glucy на годиннику, потім натисніть «Оновити»</string>
     <string name="watch_routing_section">Маршрутизація</string>
     <string name="watch_enter_amounts">Вводити кількості на годиннику</string>
     <string name="watch_enter_amounts_on">Записи з годинника зберігаються й синхронізуються з телефоном.</string>
@@ -3136,6 +3128,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Адаптивна оцінка за сирим сигналом з імовірним діапазоном</string>
     <string name="aidex_algorithm_rebuilding">Перерахунок історії датчика</string>
     <string name="aidex_algorithm_failed">Не вдалося перерахувати історію датчика</string>
+    <string name="voice_sensor_connection_sound">Звук підключення сенсора</string>
+    <string name="voice_sensor_connection_desc">Під час першого підключення або після тривалої перерви</string>
     <string name="voice_chime_title">Сигнал перед глюкозою</string>
     <string name="voice_chime_desc">Короткий звук перед значенням, щоб встигнути прислухатися</string>
     <string name="voice_speak_twice_title">Озвучувати двічі</string>
@@ -3161,7 +3155,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="data_smoothing_target_sent_desc">Трансляції та вивантаження в інші застосунки</string>
     <string name="data_smoothing_fewer_summary_format">Менше показань: %1$s</string>
     <string name="data_smoothing_collapse_desc_match">Одне показання кожні %1$d хв</string>
-    <string name="data_smoothing_collapse_desc_capped">Одне показання кожні 5 хв зі згладжуванням за %1$d хв</string>
     <string name="data_smoothing_preserve_originals">Початкові показання зберігаються</string>
     <string name="data_smoothing_scope_current_only">Лише поточна глюкоза</string>
     <string name="data_smoothing_scope_chart_and_current">Графік і поточна глюкоза</string>
@@ -3178,7 +3171,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <string name="alert_sound_volume">Гучність звуку тривоги</string>
     <string name="watch_forwarding_section">Через сповіщення телефона</string>
-    <string name="watch_forwarding_title">Передавання показів</string>
+    <string name="watch_forwarding_title">Пересилання сповіщень</string>
     <string name="watch_forwarding_standard">Стандартний Android</string>
     <string name="watch_forwarding_alarms_only">Лише тривоги</string>
     <string name="watch_forwarding_every_reading">Кожен новий показ</string>
@@ -3215,7 +3208,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="dexcom_share_warning">Неофіційний інтерфейс: Dexcom може змінити або заблокувати його будь-коли. Це не функція медичного виробу.</string>
     <string name="stream_history_mode">Потік+Історія</string>
     <string name="history_stream_mode">Історія+Потік</string>
-    <string name="libre_history_mode_caption">Історія — власне значення сенсора, зберігається кожні 15 хвилин і відстає від потоку приблизно на 16 хвилин. Доки історія за хвилину не надійшла, замість неї використовується потік.</string>
+    <string name="libre_history_mode_caption">Потік показує поточні показники. Історія сенсора записується кожні 15 хвилин і надходить із затримкою близько 16 хвилин. У комбінованих режимах перше джерело — основне. Поки історія не надійшла, використовується потік.</string>
     <!-- Settings tab -->
     <string name="settings_section_display">Відображення</string>
     <string name="settings_section_sharing">Обмін даними</string>
@@ -3388,6 +3381,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <string name="nightscout_upload_sensor_start">Надсилати запуск сенсора</string>
     <string name="nightscout_upload_sensor_start_desc">Надсилати подію Sensor Start для кожного сенсора (вік, тип і серійний номер)</string>
+
+    <!-- Glucifer setup and compact destination controls. -->
+    <string name="glucifer_data_title">Додаткові дані</string>
+    <string name="glucifer_live_short">Надсилати зміни одразу</string>
+    <string name="glucifer_spacing_summary">Не менше %1$s між запитами</string>
+    <string name="glucifer_fallback_short">Перевірка за відсутності оновлень</string>
+    <string name="glucifer_spacing_short">Інтервал фонових запитів</string>
+    <string name="glucifer_help_install">1. У Home Assistant додайте pannal/glucifer-ha до HACS як користувацьку інтеграцію. Установіть її, перезапустіть Home Assistant і додайте Glucifer HA в розділі «Пристрої та служби».</string>
+    <string name="glucifer_help_pair">2. Відкрийте налаштування інтеграції. Відскануйте її QR-код тут або вставте повний URL підключення. Не передавайте цей URL іншим.</string>
+    <string name="glucifer_help_test">3. Увімкніть це призначення та надішліть тестове повідомлення. Перевірте значення в Home Assistant. Зміни зберігаються автоматично.</string>
+    <string name="glucifer_setup_guide">Відкрити посібник</string>
     <string name="ican_calibration_marker">Калібрування (F6)</string>
     <string name="ican_calibration_status">Калібрування</string>
     <string name="ican_calibration_installed">Встановлена</string>
@@ -3545,7 +3549,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="food_reorder">Змінити порядок</string>
     <string name="food_move_up">Перемістити вище</string>
     <string name="food_move_down">Перемістити нижче</string>
-    <string name="spanish">Іспанська</string>
     <string name="portuguese_portugal">Португальська (Португалія)</string>
     <string name="portuguese_brazil">Португальська (Бразилія)</string>
     <string name="floating_layout_reading">Показник</string>
@@ -3616,9 +3619,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_settings_desc">ID приймача і дані для підключення</string>
     <string name="libre3_managed_receiver_account">Використовувати ID облікового запису LibreView</string>
     <string name="libre3_managed_receiver_desc">ID приймача %1$s</string>
-    <string name="libre3_managed_identity_none">Не завантажено</string>
+    <string name="libre3_managed_identity_none">Не налаштовано</string>
     <string name="libre3_managed_identity_list">Набір ключів %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">Зазвичай JugglucoNG завантажує ці дані під час сканування датчика Libre 3.</string>
+    <string name="libre3_managed_identity_desc">Glucy використовує ці дані для підключення до сенсорів Libre 3.</string>
     <string name="libre3_managed_receiver_own">ID приймача телефону %1$s</string>
     <string name="libre3_managed_receiver_help">Переносячи активний датчик, використовуйте той самий ID приймача.</string>
     <string name="libre3_managed_credentials">Дані для підключення</string>
@@ -3627,7 +3630,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_remove_title">Видалити дані для підключення?</string>
     <string name="libre3_managed_remove_desc">Підключені датчики можуть припинити передавати показники, доки дані не буде відновлено.</string>
     <string name="libre3_managed_identity_source">Джерело %1$s (sha256 %2$s…) з %3$s</string>
-    <string name="libre3_managed_identity_download">Завантажити ключі</string>
+    <string name="libre3_managed_identity_download">Налаштувати дані підключення</string>
     <string name="libre3_managed_source_url">URL джерела ключів (https)</string>
     <string name="libre3_managed_source_digest">SHA-256 файлу ключів</string>
     <string name="libre3_managed_source_save">Використовувати джерело</string>
@@ -3637,14 +3640,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_identity_remove">Видалити</string>
     <string name="libre3_managed_identity_imported">Імпортовано ключів: %1$d</string>
     <string name="libre3_managed_identity_import_failed">Не вдалося завантажити дані для підключення: %1$s</string>
-    <string name="libre3_managed_identity_missing">У розділі «Датчики» відкрийте «Додати датчик → Libre → Libre 3», щоб завантажити дані для підключення.</string>
+    <string name="libre3_managed_identity_missing">Щоб налаштувати дані підключення, відкрийте «Сенсори → Додати сенсор → Libre → Libre 3».</string>
     <string name="libre3_status_services_missing">Немає потрібних служб сенсора; повторюємо спробу</string>
     <string name="libre3_lingo_identity_missing">У розділі «Датчики» відкрийте «Додати датчик → Libre → Libre 3», щоб імпортувати файл ідентифікації Lingo перед скануванням.</string>
     <string name="libre3_lingo_version_unsupported">Цей сенсор Lingo використовує непідтримувану версію протоколу безпеки.</string>
     <string name="libre3_status_certificate_rejected">Сертифікат сенсора не розпізнано; відскануйте сенсор знову</string>
+    <string name="libre3_status_data_quality">Немає показань (якість даних)</string>
     <string name="libre3_status_identity_missing">Ключі застосунку Libre 3 не імпортовані</string>
     <string name="libre3_status_lingo_identity_missing">Ключі застосунку Lingo не імпортовані</string>
     <string name="libre3_status_identity_rejected">Сенсор не прийняв ключі застосунку</string>
+    <string name="libre3_status_rescan_nfc">Повторно відскануйте сенсор через NFC в автоматичному режимі на сполученому телефоні</string>
     <string name="libre3_managed_receiver_save_failed">Не вдалося зберегти ID приймача. Перевірте пам’ять пристрою й повторіть спробу. Сполучення через NFC заблоковано до збереження ID.</string>
 
     <string name="font_weight_light">Світлий</string>
@@ -3675,6 +3680,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sensor_status_streaming_awaiting_data">Потік (очікування даних)</string>
     <string name="ottai_status_needs_cloud_bind">Потрібна прив’язка в хмарі</string>
     <string name="anytime_status_fetching_history">Завантаження історії %1$d/%2$d</string>
+    <string name="anytime_status_missing_records">Немає показника: бракує попередніх даних сенсора</string>
     <string name="anytime_status_ending_cycle">Завершення циклу</string>
     <string name="anytime_status_end_cycle_failed">Не вдалося завершити цикл</string>
     <string name="language_available_title">Доступні мови</string>
@@ -3765,7 +3771,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="clarity_read_settings_error">Не вдається прочитати налаштування Clarity</string>
     <string name="clarity_save_settings_error">Не вдається зберегти налаштування Clarity</string>
     <string name="clarity_unavailable">Завантаження в Clarity недоступне в цій збірці</string>
-    <string name="clarity_warning">Неофіційно: JugglucoNG входить і завантажує дані так само, як застосунок Dexcom. Dexcom може змінити або заблокувати це будь-коли.</string>
+    <string name="clarity_warning">Неофіційно: Glucy входить і завантажує дані так само, як застосунок Dexcom. Dexcom може змінити або заблокувати це будь-коли.</string>
     <string name="dashboard_glucose_chart_dots">Показувати показники глюкози крапками</string>
     <string name="dashboard_glucose_chart_dot_size">Розмір крапок на графіку глюкози</string>
     <!-- FreeStyle Libre 2 reader on a USB cable -->
@@ -3791,6 +3797,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="anytime_setup_qr_invalid">Це недійсний QR-код калібрування Anytime. Очистьте поле, щоб продовжити без QR-коду, або відскануйте QR-код калібрування сенсора.</string>
     <string name="anytime_setup_qr_wrong_label">Схоже, це етикетка виробу/UDI, а не QR-код калібрування. Очистьте поле, щоб продовжити без QR-коду, або відскануйте QR-код калібрування сенсора.</string>
     <string name="anytime_setup_qr_accepted">QR-код калібрування прийнято · K=%1$s R=%2$s · %3$d дн.</string>
+    <string name="anytime_setup_qr_accepted_kr">QR-код калібрування прийнято · K=%1$s R=%2$s</string>
+    <string name="anytime_setup_qr_missing_title">Немає QR-коду калібрування</string>
+    <string name="anytime_setup_qr_missing_message">Без QR-коду калібрування з упаковки сенсора застосунок може лише припускати. Показники глюкози можуть бути значно занижені або завищені.</string>
+    <string name="anytime_setup_qr_missing_continue">Продовжити без QR-коду</string>
+    <string name="anytime_setup_qr_use_with">Використати з %1$s</string>
+    <string name="anytime_setup_qr_waiting">Цей код ще не використовується. Сенсор з’явиться тут, коли його буде знайдено. Якщо до сенсора підключено інший застосунок, спершу закрийте його.</string>
+    <string name="anytime_setup_running_title">Ви вже носите цей датчик?</string>
+    <string name="anytime_setup_running_message">Якщо він уже працює, залиште його працювати: повторний запуск знову почне прогрівання. Вибирайте «Новий датчик», лише якщо ви щойно його встановили.</string>
+    <string name="anytime_setup_running_keep">Залишити працювати</string>
+    <string name="anytime_setup_running_new">Новий датчик</string>
+    <string name="calibration_signal_too_low">Калібрування не виконано: сигнал сенсора занадто слабкий.</string>
     <string name="heart_rate_chart_title">Пульс на графіку</string>
     <string name="heart_rate_chart_desc">Пульс з Health Connect</string>
     <string name="heart_rate_chart_off">Вимк.</string>
@@ -3808,7 +3825,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="android_auto_glucose_title">Глюкоза</string>
     <string name="android_auto_loading">Завантаження глюкози…</string>
     <string name="android_auto_no_current_reading">Немає поточного показання глюкози</string>
-    <string name="android_auto_open_phone">Відкрийте JugglucoNG на телефоні та перевірте підключення датчика.</string>
+    <string name="android_auto_open_phone">Відкрийте Glucy на телефоні та перевірте підключення датчика.</string>
     <string name="android_auto_trend">Тренд %1$s</string>
     <string name="android_auto_measured_at">Виміряно о %1$s · %2$s</string>
     <string name="android_auto_just_now">щойно</string>
@@ -3852,4 +3869,86 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Імпорт</string>
     <string name="health_connect_manage_permissions_title">Керування дозволами</string>
     <string name="health_connect_manage_permissions_with_count">Керування дозволами (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG тепер Glucy (Глюсі)</string>
+    <string name="glucy_rename_body">Нова назва й піктограма. Ваші сенсори, показники й налаштування залишилися.</string>
+    <string name="wear_open_status_title">Стан і налаштування</string>
+    <string name="wear_reset_defaults_confirm">Скинути маршрутизацію Wear OS на цьому годиннику та повернути підключення сенсора на телефон?</string>
+    <string name="wear_route_via_phone">Через телефон</string>
+    <string name="wear_detail_node_id">ID годинника</string>
+    <string name="wear_detail_history_chunks">%1$s (частин: %2$d)</string>
+    <string name="wear_detail_network_info">Мережеві дані</string>
+    <string name="wear_updates_title">Додаток годинника й оновлення</string>
+    <string name="wear_alarms_title">Тривоги годинника</string>
+    <string name="wear_setup_watch">Налаштувати годинник</string>
+    <string name="wear_sheet_phone_version">Додаток на телефоні</string>
+    <string name="wear_sheet_watch_version">Додаток на годиннику</string>
+    <string name="wear_install_steps_heading">Як встановити або оновити</string>
+    <string name="wear_status_protocol_mismatch">Несумісна версія на годиннику</string>
+    <string name="wear_updates_protocol_mismatch">Оновіть додатки на телефоні та годиннику до однакової версії</string>
+    <string name="wear_watches_section">Годинники</string>
+    <string name="wear_phone_activity">Активність Wear OS на цьому телефоні</string>
+    <string name="wear_history_attempt">Остання спроба передати історію</string>
+    <string name="wear_request_queued">Запит у черзі</string>
+    <string name="wear_no_watch_connected_short">Не підключено</string>
+    <string name="wear_open_on_watch">Відкрийте Glucy на годиннику</string>
+    <string name="wear_debug_apk">Використовуйте налагоджувальний APK для Wear OS</string>
+    <string name="wear_wireless_debug">Увімкніть налагодження через Wi-Fi</string>
+    <string name="wear_install_on_watch">Установіть на годинник</string>
+    <string name="wear_installing">Встановлення…</string>
+    <string name="wear_use_installer">Через ADB або інсталятор Wear OS</string>
+    <string name="wear_developer_options">Налаштування годинника › Для розробників</string>
+    <string name="wear_matching_build">Використовуйте відповідну збірку Wear OS</string>
+    <string name="wear_same_wifi">Підключіть обидва пристрої до однієї мережі Wi-Fi</string>
+    <string name="wear_pair_new">На годиннику натисніть «Під’єднати новий пристрій»</string>
+    <string name="wear_check_address">Звірте адресу з указаною на годиннику</string>
+    <string name="wear_disable_debug">Вимкніть налагодження через Wi-Fi</string>
+    <string name="wear_no_release">Для цієї збірки немає відповідного застосунку для годинника.</string>
+    <string name="wear_pair_again">На годиннику відкрийте «Під’єднати новий пристрій» і повторіть спробу.</string>
+    <string name="wear_last_received">Востаннє отримано на цьому годиннику</string>
+    <string name="wear_check_watch_build">Перевірити застосунок на годиннику</string>
+    <string name="wear_checking_watch_build">Перевірка застосунку на годиннику…</string>
+    <string name="wear_watch_build_matches">Застосунок на годиннику відповідає застосунку на телефоні</string>
+    <string name="wear_matching_watch_build_available">Доступна відповідна версія для годинника</string>
+    <string name="wear_watch_build_newer">Застосунок на годиннику новіший, ніж на телефоні</string>
+    <string name="wear_watch_build_unverified">Не вдалося перевірити версію, встановлену на годиннику</string>
+    <string name="wear_install_matching_build_action">Установити відповідну версію</string>
+    <string name="wear_watch_app_installed">Застосунок установлено на годиннику</string>
+    <string name="wear_adb_manage">Сполучення ADB</string>
+    <string name="wear_adb_saved">Сполучення збережено</string>
+    <string name="wear_adb_not_saved">Не збережено</string>
+    <string name="wear_adb_pair_action">Сполучити й перевстановити</string>
+    <string name="wear_adb_pair_again_action">Сполучити знову й перевстановити</string>
+    <string name="wear_adb_forget">Видалити сполучення на цьому телефоні</string>
+    <string name="wear_adb_forget_on_watch">На годиннику: Налагодження через Wi-Fi › Сполучені пристрої</string>
+    <string name="wear_adb_management_description">Сполучіть пристрої через налагодження за допомогою Wi-Fi, щоб установити застосунок</string>
+    <string name="wear_adb_saved_unavailable">Не вдалося повторно під’єднатися за збереженим сполученням. Перевірте налагодження через Wi-Fi або сполучіть пристрої знову.</string>
+    <string name="wear_adb_completion_description">Повторно використовуйте це сполучення протягом 7 днів, поки ввімкнено налагодження через Wi-Fi</string>
+    <string name="wear_adb_keep_updates">Зберегти для майбутніх оновлень</string>
+    <string name="wear_adb_tear_down">Завершити без збереження</string>
+    <string name="wear_adb_forget_confirmation">Збережене сполучення буде видалено з цього телефону. Щоб установити оновлення на годинник, потрібно сполучити пристрої знову.</string>
+
+    <string name="journal_type_blood_pressure">Артеріальний тиск</string>
+    <string name="journal_bp_value_mmhg">%1$d/%2$d мм рт. ст.</string>
+    <string name="journal_bp_pulse_value">%1$d уд/хв</string>
+    <string name="journal_dashboard_blood_pressure_desc">Позначки на графіку для імпортованого артеріального тиску</string>
+    <string name="health_connect_import_blood_pressure_title">Артеріальний тиск</string>
+    <string name="health_connect_import_blood_pressure_desc">Додавати вимірювання тиску до щоденника</string>
+    <string name="health_connect_blood_pressure_permission_needed">Дозвольте доступ до тиску в Health Connect</string>
+
+    <string name="health_connect_import_resting_heart_rate_title">Пульс у спокої</string>
+    <string name="health_connect_import_resting_heart_rate_desc">Показувати маркери пульсу в спокої та пульс із тонометра</string>
+    <string name="health_connect_resting_heart_rate_permission_needed">Дозвольте доступ до пульсу в спокої в Health Connect</string>
+    <string name="resting_heart_rate_tooltip_value">У спокої %1$d уд/хв</string>
+
+    <string name="wear_alarms_independent_title">Окремі звук і вібрація</string>
+    <string name="wear_alarms_independent_off_desc">Годинник використовує звук і вібрацію тривог телефона</string>
+    <string name="wear_alarms_independent_on_desc">Пороги й умови тривог залишаються синхронізованими з телефоном</string>
+    <string name="wear_alarms_following_phone">Як на телефоні</string>
+    <string name="wear_alarms_all_title">Усі тривоги годинника</string>
+    <string name="wear_alarms_all_enabled">Увімкнено для всіх тривог</string>
+    <string name="wear_alarms_some_enabled">%1$d з %2$d тривог</string>
+    <string name="wear_alarms_phone_settings_desc">Пороги, розклади та ввімкнені тривоги</string>
+    <string name="glucifer_journal_clear_title">Очистити щоденник Home Assistant?</string>
+    <string name="glucifer_journal_clear_body">Синхронізація щоденника зупиниться, а записи в Home Assistant буде видалено після наступного успішного підключення. Записи в Glucy збережуться.</string>
+    <string name="glucifer_journal_clear_action">Очистити й зупинити синхронізацію</string>
 </resources>

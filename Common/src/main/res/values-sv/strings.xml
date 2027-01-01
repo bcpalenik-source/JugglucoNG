@@ -1,7 +1,7 @@
 <resources>
   <string name="language">sv</string>
   <string name="languagename">Språk</string>
-  <string name="app_name">JugglucoNG</string>
+
   <string name="ok">OK</string>
   <string name="cancel">Avbryt</string>
   <string name="garmin_initialization_error">"Misslyckades med att starta Garmin Connect SDK: "</string>
@@ -10,7 +10,7 @@
   <string name="kerfstok_missing_title">Kerfstok är inte installerat på klockan.</string>
   <string name="kerfstok_missing_message">Kerfstok är inte installerat på klockan. Du kan installera det från butiken Garmin Connect IQ.</string>
   <string name="alarm_description">För lågt eller för högt glukosvärde</string>
-  <string name="loss_description">Juggluco har tappat kontakten med sensorn</string>
+  <string name="loss_description">Glucy har tappat kontakten med sensorn</string>
   <string name="numalarm_description">Påminnelse om att ta insulin, äta eller träna</string>
   <string name="notification_description">Avisera aktuellt glukosvärde</string>
   <string name="ongoing_description">Pågående program</string>
@@ -210,7 +210,7 @@
   <string name="heartrate">Puls</string>
   <string name="xdripbroadcast">xDrip broadcast</string>
   <string name="sensorpermission">Sensorernas tillstånd</string>
-  <string name="sensorpermissionmessage">krävs för att visa puls. Ställ in det i enhetens Inställningar, Appar, Behörigheter, Juggluco</string>
+  <string name="sensorpermissionmessage">krävs för att visa puls. Ställ in det i enhetens Inställningar, Appar, Behörigheter, Glucy</string>
   <string name="floatglucose">Flytande glukosvärde</string>
   <string name="floatglucoseshort">@string/floatglucose</string>
   <string name="fontsize">Fontstorlek</string>
@@ -319,7 +319,7 @@
   <string name="resendwarning">All data kommer att skickas igen vilket tar tid och kan få konsekvenser för Libreview och Kerfstok</string>
   <string name="parseip">Felaktig ip-adress</string>
   <string name="toomanyhosts">Maximalt antal värdar har överskridits</string>
-  <string name="senthosts">Juggluco skickar till maximalt 6 värdar</string>
+  <string name="senthosts">Glucy skickar till maximalt 6 värdar</string>
   <string name="clampnow">Lås nutid</string>
   <string name="sendfrom">"Skicka från: "</string>
   <string name="changestartbutton">Ändra start</string>
@@ -358,7 +358,6 @@
     <string name="sensor_reading_age_minutes">%1$dm</string>
     <string name="select_unit">Välj enhet</string>
     <string name="select_theme">Välj tema</string>
-    <string name="select_language">Välj språk</string>
     <string name="system_default">Systemstandard</string>
 
     <!-- Debug Settings Strings -->
@@ -408,14 +407,14 @@
     <string name="amounts">Mängder</string>
     <string name="scans">Skanningar</string>
     <string name="stream">Ström</string>
-    
+
     <string name="exchanges">Skicka/Ta emot</string>
     <string name="duration_days">dagar</string>
     <string name="sensor_state">Status</string>
 
     <!-- Newly Extracted Strings -->
     <string name="import_history">Importera Historik</string>
-    <string name="import_history_desc">Importera glukosdata från en JugglucoNG-export eller CSV-fil</string>
+    <string name="import_history_desc">Importera glukosdata från en Glucy-export eller CSV-fil</string>
     <string name="continue_without_sensor">Fortsätt utan sensor</string>
     <string name="continue_without_sensor_desc">Logga insulin, mat och fingerstick i journalen</string>
     <string name="get_started_desc">Börja med att lägga till din sensor</string>
@@ -428,6 +427,8 @@
     <string name="batch_code_label">Batchkod (10)</string>
     <string name="batch_code_supporting">Första koden på etiketten (8-16 tecken), t.ex. %1$s</string>
     <string name="serial_number_label">Serienummer</string>
+    <string name="field_example">Till exempel %1$s</string>
+    <string name="field_read_only">Skrivskyddat</string>
     <string name="serial_number_supporting">Andra koden (10-20 tecken), t.ex. %1$s</string>
     <string name="confirm">Bekräfta</string>
     <string name="enter_transmitter_code">Ange sändarkod</string>
@@ -435,10 +436,10 @@
     <string name="transmitter_id_label">Sändar-ID</string>
     <string name="transmitter_id_supporting">8-12 tecken från sändaretiketten</string>
     <string name="scan_sensor_title">Skanna QR-kod</string>
-    <string name="scan_sensor_instruction">Skanna QR-koden på förpackningen till din Sibionics-sensor.</string>
-    <string name="scan_sensor_instruction_sibionics2">Skanna anslutningskoden på Sibionics 2-sändaren, eller välj sändaren via Bluetooth nedan.</string>
-    <string name="scan_sensor_instruction_gs1procn">Skanna GS1 Pro-etikettkoden eller välj sensorn via Bluetooth nedan.</string>
-    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Kina) paras via Bluetooth. Håll sensorn nära och välj den i listan nedan.</string>
+    <string name="scan_sensor_instruction">Skanna QR-koden på sensorförpackningen</string>
+    <string name="scan_sensor_instruction_sibionics2">Skanna anslutningskoden på Sibionics 2-sändaren, eller välj den via Bluetooth nedan</string>
+    <string name="scan_sensor_instruction_gs1procn">Skanna QR-koden på GS1 Pro-förpackningen för att aktivera en ny sensor\nBluetooth och manuell inmatning fungerar bara för en redan aktiverad sensor</string>
+    <string name="scan_sensor_instruction_gs3cn">Sibionics GS3 (Kina) paras via Bluetooth — håll sensorn nära och välj den i listan nedan</string>
     <string name="scan_qr_button">Skanna QR</string>
     <string name="select_gallery_button">Välj från Galleri</string>
     <string name="skip_fake_sensor">Hoppa över (Använd falsk sensor)</string>
@@ -466,9 +467,9 @@
     <string name="export_history_title">Exportera Historik</string>
     <string name="export_history_sub">Spara avläsningar till CSV eller text</string>
     <string name="import_history_title">Importera Historik</string>
-    <string name="import_history_sub">Återställ glukosvärden från en JugglucoNG-export eller CSV-fil</string>
+    <string name="import_history_sub">Återställ glukosvärden från en Glucy-export eller CSV-fil</string>
     <string name="import_no_glucose">Filen innehåller inga glukosdata</string>
-    <string name="import_unsupported_file">Filen stöds inte. Välj en JugglucoNG-export eller en CSV-fil med glukoshistorik.</string>
+    <string name="import_unsupported_file">Filen stöds inte. Välj en Glucy-export eller en CSV-fil med glukoshistorik.</string>
     <string name="delete_reading_title">Ta bort avläsning?</string>
     <string name="delete_reading_confirmation">Ta bort denna glukosavläsning från den lokala historiken.</string>
     <string name="alert_sound">Larm ljud</string>
@@ -485,8 +486,10 @@
     <string name="data_smoothing_window_title">Utjämningsfönster</string>
     <string name="data_smoothing_graph_only_title">Endast diagram</string>
     <string name="data_smoothing_exchange_only_title">Endast skickade värden</string>
-    <string name="data_smoothing_causal_title">Kalmanfilter för aktuellt värde</string>
-    <string name="data_smoothing_causal_desc">Uppskattar den senaste mätningen endast från tidigare, så att den inte ändras i efterhand. Diagram och Nightscout behåller utjämningsfönstret</string>
+    <string name="data_smoothing_causal_title">Kalmanfilter</string>
+    <string name="data_smoothing_causal_desc">Jämnar ut varje nytt värde med hjälp av tidigare mätningar</string>
+    <string name="data_smoothing_method">Utjämningsmetod</string>
+    <string name="data_smoothing_average">Glidande medelvärde</string>
     <string name="data_smoothing_collapse_title">Färre mätvärden</string>
     <string name="data_smoothing_collapse_summary_format">Var %1$d min</string>
     <string name="preview_window_title">Förhandsfönster</string>
@@ -540,7 +543,7 @@
     <string name="scheduled_backup_acknowledge">Bekräfta och använd senaste kopian som referens</string>
     <string name="backup_integrity_channel">Varningar om säkerhetskopiors integritet</string>
     <string name="backup_integrity_channel_desc">Kritiska varningar när en automatisk säkerhetskopia kan innehålla betydligt mindre data</string>
-    <string name="backup_integrity_notification_title">Kontrollera din JugglucoNG-säkerhetskopia</string>
+    <string name="backup_integrity_notification_title">Kontrollera din Glucy-säkerhetskopia</string>
     <string name="backup_integrity_notification_text">Den senaste säkerhetskopian är oväntat mindre. Äldre kopior har behållits. Öppna inställningarna för säkerhetskopiering för att granska den.</string>
     <string name="export_everything">Allt</string>
     <string name="export_history_data_desc">Glukoshistorik, journalposter och insulinprofiler</string>
@@ -556,7 +559,7 @@
     <string name="import_data">Importera Historik</string>
     <string name="import_data_desc">Ladda backup eller Libreview-fil</string>
     <string name="import_data_settings">Importera data/inställningar</string>
-    <string name="import_data_settings_desc">Återställ historik-CSV eller JugglucoNG-export</string>
+    <string name="import_data_settings_desc">Återställ historik-CSV eller Glucy-export</string>
     <string name="settings_import_confirm_title">Importera inställningar?</string>
     <string name="settings_import_confirm_message">Detta ersätter appinställningar, inloggningsuppgifter, enhetsnycklar och mirror-konfiguration och startar sedan om appen.</string>
     <string name="settings_import_successful">Inställningar importerade. Startar om…</string>
@@ -673,6 +676,7 @@
     <string name="time_range_summary">%1$s - %2$s</string>
     <string name="volume_vibration_profile">Volym-/vibrationsprofil</string>
     <string name="ICE">ICE</string>
+    <string name="glucy_former_name">Tidigare JugglucoNG</string>
     <string name="about_text">GPL-3.0 • Fork of Juggluco</string>
     <string name="accuchek_scan_instruction">Skanna datamatrisen på din Accu-Chek SmartGuide-sensor</string>
     <string name="accuchek_setup_title">Accu-Chek inställning</string>
@@ -812,8 +816,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre_setup_done">Klart</string>
     <string name="libre_setup_libreview_note_title">Libre 3 + LibreView</string>
     <string name="libre_setup_advanced_options_desc">Justera det experimentella Libre 3-skanningsbeteendet innan parkoppling.</string>
+    <string name="libre2_global_nfc">NFC-skanning i bakgrunden</string>
+    <string name="libre2_global_nfc_desc">Skanna Libre 2 utan att öppna appen</string>
     <string name="libre3_nfc_command_title">Libre 3 NFC-kommando</string>
-    <string name="libre3_nfc_command_desc">Välj vilket kommando Juggluco skickar under Libre 3 NFC-skanningen</string>
+    <string name="libre3_nfc_command_desc">Välj vilket kommando Glucy skickar under Libre 3 NFC-skanningen</string>
     <string name="libre3_nfc_command_auto">Auto</string>
     <string name="libre3_nfc_command_auto_desc">Använd Jugglucos standardbeteende för Libre 3-skanning</string>
     <string name="libre3_nfc_command_activate">A0 Aktivera</string>
@@ -835,6 +841,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libreview_active_desc">Aktivera LibreView-uppladdning</string>
     <string name="libreview_config">LibreView</string>
     <string name="libreview_current">Visa aktuell glukos</string>
+    <string name="libreview_current_desc">Nya värden kan starta en uppladdning.</string>
+    <string name="libreview_current_history">Historiken laddas upp i båda fallen.</string>
     <string name="libreview_desc">Synkronisera med Abbott LibreView</string>
     <string name="libreview_email">E-post</string>
     <string name="libreview_get_account_id">Få konto-ID</string>
@@ -1004,7 +1012,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <!-- Auto-added formatted strings -->
     <string name="background_opacity_label">Bakgrundsopacitet</string>
-    <string name="calibrate_sensor_desc">Enter a blood glucose value in %1$s to calibrate the sensor.</string>
+    <string name="calibrate_sensor_desc">Ange blodsockervärdet från fingersticket</string>
     <string name="calibrate_sensor_timing_note">Undvik kalibrering inom 2 timmar efter måltider eller insulin.</string>
     <string name="calibration_with_mode">Kalibrering (%1$s)</string>
     <string name="calibration_model_table_action">Öppna kalibreringsdata</string>
@@ -1069,7 +1077,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disabled_calibrations_count">Inaktiverade kalibreringar: %1$d</string>
     <string name="disabled_count">Inaktiverad: %1$d</string>
     <string name="dp_value">%1$d dp</string>
-    <string name="end_time_with_value">Slut: %1$s</string>
     <string name="export_failed_with_error">Export misslyckades: %1$s</string>
     <string name="gap_width_label">Spaltbredd</string>
     <string name="glucose_with_unit">Glukos (%1$s)</string>
@@ -1079,7 +1086,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mirror_error_with_code">Spegelfel (%1$d)</string>
     <string name="new_calibration_with_mode">Ny kalibrering (%1$s)</string>
     <string name="selected_count">Vald (%1$d)</string>
-    <string name="start_time_with_value">Start: %1$s</string>
     <string name="vertical_offset_dp">Vertikal offset: %1$d dp</string>
 
     <!-- Auto-added statistics explainer strings -->
@@ -1164,8 +1170,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="size_label">Storlek</string>
     <string name="sp_value">%1$d sp</string>
     <string name="font_weight_label">Teckensnittsvikt</string>
-    <string name="regular">Vanligt</string>
-    <string name="medium">Medium</string>
     <string name="DeviceList">Enhetslista</string>
     <string name="GlucoseMeter">Glukosmätare</string>
     <string name="GlucoseMeterList">Lista över glukosmätare</string>
@@ -1175,14 +1179,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="Nightscouthelp">Nightscout hjälp</string>
     <string name="about">Om</string>
     <string name="active_positions_randomized">Aktiva positioner (randomiserade)</string>
-    <string name="active_time_range">Aktivt tidsintervall</string>
     <string name="add_custom_sound">Lägg till anpassat ljud</string>
     <string name="addconnection">Lägg till anslutning</string>
     <string name="adjust_sensor_readings">Justera sensoravläsningarna</string>
     <string name="advancedAlarmshelp">Avancerade larmhjälp</string>
     <string name="aidex_probe_scanning">Söker efter AiDex-enheter…</string>
     <string name="alarmhelp">Larmhjälp</string>
-    <string name="alert_name_example">t.ex. Gryningsfenomen</string>
     <string name="all_calibrations_cleared">Alla kalibreringar raderade</string>
     <string name="anchor">Ankare</string>
     <string name="api_secret_label">API-hemlighet</string>
@@ -1234,7 +1236,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="disturbhelp">Störhjälp</string>
     <string name="dynamic_island_desc">Docka till kamerautskärning</string>
     <string name="dynamic_island_mode">Dynamiskt ö-läge</string>
-    <string name="edit_alert">Redigera varning</string>
     <string name="edit_calibration_title">Redigera kalibrering</string>
     <string name="edit_connection">Redigera anslutning</string>
     <string name="enable_bluetooth_first">Aktivera Bluetooth först</string>
@@ -1288,7 +1289,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="retry_summary_constant_forever">Kontinuerligt • för alltid</string>
     <string name="retry_summary_forever">Var %1$d min • för alltid</string>
     <string name="nearbypermission">Tillstånd i närheten</string>
-    <string name="new_custom_alert">Ny anpassad varning</string>
     <string name="newamount">Nytt belopp</string>
     <string name="newlabelhelp">Newlabel Hjälp</string>
     <string name="nightnumhelp">Nightnum Hjälp</string>
@@ -1375,7 +1375,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="test_alert">Testvarning</string>
     <string name="text_alignment">Textjustering</string>
     <string name="this_action_can_be_undone">Denna åtgärd kan ångras.</string>
-    <string name="threshold_mgdl">Tröskelvärde (mg/dL)</string>
     <string name="typography">Typografi</string>
     <string name="unable_to_open_destination_file">Det gick inte att öppna målfilen</string>
     <string name="unable_to_open_source_file">Det gick inte att öppna källfilen</string>
@@ -1457,6 +1456,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="calibration_from_journal_title">Kalibrera från blodsockermätningar</string>
     <string name="calibration_from_journal_subtitle">Blodsocker i journalen, från en mätare eller inskrivet för hand, räknas också som en kalibreringspunkt.</string>
     <string name="calibration_from_journal_badge">Från journalen</string>
+    <string name="calibration_auto_meter_title">Autokalibrera från ansluten mätare</string>
+    <string name="calibration_auto_meter_subtitle">Ett värde från en ansluten mätare kalibrerar automatiskt, men bara när glukosen är stabil och nära sensorvärdet. Annars stannar det bara i dagboken. Att slå på detta stänger av ”Kalibrera från blodsockermätningar”.</string>
     <string name="sibionics_ble_probe_title">Sibionics BLE i närheten (FF30)</string>
     <string name="sibionics_ble_probe_desc">Om sensorn visas här fungerar Bluetooth. QR-skanning rekommenderas fortfarande för fullständig konfiguration.</string>
     <string name="sibionics_ble_probe_empty">Inga Sibionics FF30-enheter hittades ännu.</string>
@@ -1471,11 +1472,13 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wear_transport_gms_unavailable">Google Play Services unavailable; Wear transport is disabled.</string>
     <string name="wear_transport_reinit_desc">Force a fresh watch discovery and network sync cycle.</string>
     <string name="wear_watch_app_missing">Klockappen saknas</string>
-    <string name="wear_watch_app_missing_hint">Installera Juggluco på den här klockan och tryck sedan på uppdatera.</string>
+    <string name="wear_watch_app_missing_hint">Installera Glucy på den här klockan och tryck sedan på uppdatera.</string>
     <string name="wear_auto_sensor_switch">Växla sensor automatiskt</string>
     <string name="wear_auto_sensor_switch_on_desc">Telefonen och klockan lämnar över sensorn själva, så den som är inom räckhåll läser av den.</string>
     <string name="wear_auto_sensor_switch_off_desc">Bara enheten du väljer läser av sensorn.</string>
     <string name="wear_direct_sensor_on_watch">Direkt sensor på klockan</string>
+    <string name="wear_sensor_setup_rejected">Sensor %1$s kunde inte förberedas. Kontrollera att den är konfigurerad på klockan och försök igen.</string>
+    <string name="wear_medtrum_setup_rejected">Medtrum %1$s kunde inte förberedas. Bara en Medtrum kan vara konfigurerad på klockan. Om du inte längre använder den gamla sändaren, tryck länge på den under Sensorer på klockan och välj Glöm. Dess mätvärden tas också bort från klockan. Försök sedan igen.</string>
     <string name="wear_direct_sensor_watch_desc">Klockan söker efter sensorn och tar över Bluetooth efter den första godkända avläsningen.</string>
     <string name="wear_direct_sensor_phone_desc">Följeslagarläge: telefonen skannar och skickar värden.</string>
     <string name="wear_claim_state_phone_owns">Telefonen styr sensorn</string>
@@ -1547,7 +1550,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="insight_unstable_days">Ofta instabila dagar</string>
     <string name="insight_unstable_days_desc">I detta fonster hade %1$d dagar mindre an 50%% tid i malomradet.</string>
     <string name="mq_fetch_calibration_on_add">Aterstall leverantorssession vid tillagg</string>
-    <string name="mq_fetch_calibration_on_add_desc">Om en QR-kod eller sparade Glutec-uppgifter finns tillgangliga forsoker Juggluco att aterstalla MQ-sessionens tillstand under konfigurationen.</string>
+    <string name="mq_fetch_calibration_on_add_desc">Om en QR-kod eller sparade Glutec-uppgifter finns tillgangliga forsoker Glucy att aterstalla MQ-sessionens tillstand under konfigurationen.</string>
     <string name="mq_bootstrap_button">Aterstall leverantorssession</string>
     <string name="mq_bootstrap_dialog_title">Aterstall leverantorssession</string>
     <string name="mq_bootstrap_dialog_desc">Aterstall leverantorssessionen via Glutec. Ange sensorns QR-kod har vid behov; konto, synk och API hanteras i MQ / Glutec-kontot.</string>
@@ -1580,9 +1583,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_account_session_valid">Session giltig</string>
     <string name="mq_account_session_invalid">Session ogiltig</string>
     <string name="mq_manual_calibration_title">Manuell kalibrering</string>
-    <string name="mq_manual_calibration_desc">Lokalt i Juggluco. Ange ett fingerstick-glukosvarde i %1$s. Kraver ett nyligt MQ-livepaket.</string>
+    <string name="mq_manual_calibration_desc">Kalibreringen gäller bara i Glucy. Ange blodsockervärdet från fingersticket. Ett aktuellt realtidsvärde från MQ krävs</string>
     <string name="mq_follower_title">Glutec-följare</string>
-    <string name="mq_follower_desc">Följ ett annat Glutec-konto via leverantörens moln. När detta aktiveras skapas en skrivskyddad följarsensor i Juggluco.</string>
+    <string name="mq_follower_desc">Följ ett annat Glutec-konto via leverantörens moln. När detta aktiveras skapas en skrivskyddad följarsensor i Glucy.</string>
     <string name="mq_follower_account_label">Konto att följa</string>
     <string name="mq_follower_account_desc">Ange telefonnumret eller Glutec-kontot som du vill följa.</string>
     <string name="mq_follower_enabled_summary">Följare på</string>
@@ -1616,6 +1619,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="mq_friend_request_rejected_message">Delningsförfrågan avvisad.</string>
     <string name="mq_friend_request_remark_format">Meddelande: %1$s</string>
     <string name="journal_title">Journal</string>
+    <string name="wear_journal_on_chart">Journal i diagrammet</string>
     <string name="journal_gate_desc">Aktivera en dashboard-baserad journal med diagrammarkörer, snabbåtgärder och insulinets verkansfönster</string>
     <string name="predictive_simulation_title">Prediktiv simulering</string>
     <string name="predictive_simulation_summary">Prognostisera glukos med trend, journalens kolhydrater, insulinkurvor och aktivitet</string>
@@ -1732,8 +1736,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="journal_show_tab_desc">Lägg till Journal i den nedre navigeringen</string>
     <string name="journal_type_temp_basal">Tillfällig basal</string>
     <string name="journal_dashboard_types_title">Visa på huvudskärmen</string>
-    <string name="journal_dashboard_types_desc">Dolda poster försvinner bara från huvuddiagrammet och avläsningslistan. De räknas fortfarande in i IOB, COB, prognosen och dosförslagen.</string>
-    <string name="journal_entry_types_order_desc">Menyn + och diagrammets lägg till-meny visar dem i den här ordningen. Dra i ett handtag för att flytta en.</string>
+    <string name="journal_hide_markers">Dölj markörer</string>
+    <string name="journal_show_markers">Visa markörer</string>
+    <string name="journal_chart_shortcut">Genväg för markörer</string>
+    <string name="journal_chart_shortcut_desc">Lägg till ett val i diagrammenyn för att visa eller dölja markörer</string>
+    <string name="journal_dashboard_types_desc">Reglagen påverkar bara diagrammet och listan med mätvärden. Dolda poster ingår fortfarande i beräkningarna.</string>
+    <string name="journal_entry_types_order_desc">Dra för att ändra ordningen i båda menyerna för nya poster.</string>
     <string name="journal_import_health_activity_desc">Lägg till träningspass och steg i journalen</string>
     <string name="journal_section_main_screen">Huvudskärm</string>
     <string name="journal_section_dosing">Dosering</string>
@@ -1822,27 +1830,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="alignment_center">Centrerat</string>
     <string name="alignment_right">Höger</string>
     <string name="cgm_readiness_title">Systemkontroll</string>
-    <string name="cgm_readiness_dashboard_title">CGM-installationen behöver uppmärksamhet</string>
-    <string name="cgm_readiness_settings_desc">Kontrollera Bluetooth, larm, batteri, aviseringar och bakgrundsbeteende</string>
-    <string name="cgm_readiness_ready_title">Systemet är klart</string>
-    <string name="cgm_readiness_attention_title">Kräver uppmärksamhet</string>
-    <string name="cgm_readiness_ready_body">Bluetooth, larm, aviseringar och bakgrundsinställningar verkar klara.</string>
-    <string name="cgm_readiness_attention_body">%1$d inställningar behöver uppmärksamhet innan CGM-leverans är helt tillförlitlig.</string>
-    <string name="cgm_readiness_summary_body">%1$d objekt kan påverka sensorleverans, larm eller bakgrundsuppdateringar.</string>
-    <string name="cgm_readiness_setup_title">Före sensorinstallationen</string>
-    <string name="cgm_readiness_setup_body">%1$d objekt kan blockera parkoppling, leverans, larm eller bakgrundsuppdateringar. Granska beredskapen innan du fortsätter.</string>
-    <string name="cgm_readiness_critical_count">%1$d kritiskt</string>
-    <string name="cgm_readiness_warning_count">%1$d varning</string>
-    <string name="cgm_readiness_attention_count">%1$d granska</string>
+    <string name="cgm_readiness_settings_desc">Behörigheter och bakgrundsaktivitet</string>
     <string name="cgm_readiness_status_ready">Klar</string>
     <string name="cgm_readiness_status_critical">Kritiskt</string>
     <string name="cgm_readiness_status_warning">Varning</string>
     <string name="cgm_readiness_status_recommended">Rekommenderat</string>
-    <string name="cgm_readiness_status_manual">Manuellt</string>
     <string name="cgm_readiness_dismiss_action">Avfärda</string>
     <string name="cgm_readiness_review_action">Granska</string>
-    <string name="cgm_readiness_fix_action">Åtgärda</string>
+    <string name="cgm_readiness_review_count">Granska (%1$d)</string>
     <string name="cgm_readiness_allow_action">Tillåt</string>
+    <string name="cgm_readiness_notification_permission_title">Aviseringsbehörighet</string>
+    <string name="cgm_readiness_overlay_not_needed_detail">Behövs inte när flytande glukos är avstängt</string>
     <string name="cgm_readiness_enable_bluetooth_action">Slå på Bluetooth</string>
     <string name="cgm_readiness_open_location_action">Öppna Plats</string>
     <string name="cgm_readiness_open_notifications_action">Öppna Aviseringar</string>
@@ -1854,48 +1852,36 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="cgm_readiness_open_data_saver_action">Öppna Datasparare</string>
     <string name="cgm_readiness_open_nfc_action">Öppna NFC-inställningar</string>
     <string name="cgm_readiness_settings_unavailable">Den här Android-inställningssidan är inte tillgänglig på enheten.</string>
-    <string name="cgm_readiness_bluetooth_title">Bluetooth-radio</string>
-    <string name="cgm_readiness_bluetooth_ready_detail">Bluetooth är på för CGM-strömning.</string>
-    <string name="cgm_readiness_bluetooth_detail">Slå på Bluetooth så att Libre, Dexcom, Sibionics, AiDex, iCan, MQ och andra BLE-sensorer kan ansluta.</string>
+    <string name="cgm_readiness_bluetooth_off">Bluetooth av</string>
+    <string name="cgm_readiness_bluetooth_detail">Bluetooth-sensorer kan inte ansluta när Bluetooth är avstängt</string>
     <string name="cgm_readiness_nearby_title">Behörighet för enheter i närheten</string>
-    <string name="cgm_readiness_nearby_ready_detail">Åtkomst till enheter i närheten är tillåten för BLE-skanning och anslutningar.</string>
-    <string name="cgm_readiness_nearby_detail">Tillåt Enheter i närheten så att Android kan söka efter och ansluta Bluetooth-CGM-sändare.</string>
+    <string name="cgm_readiness_nearby_detail">Tillåt åtkomst för att ansluta sensorn</string>
     <string name="cgm_readiness_location_permission_title">Platsbehörighet för BLE</string>
-    <string name="cgm_readiness_location_permission_ready_detail">Platsbehörighet är tillåten för äldre BLE-skanning.</string>
-    <string name="cgm_readiness_location_permission_detail">Android 6-11 kräver platsbehörighet innan appar kan skanna efter BLE-sensorer.</string>
+    <string name="cgm_readiness_location_permission_detail">Android 6-11 kräver platsbehörighet innan appar kan skanna efter BLE-sensorer</string>
     <string name="cgm_readiness_location_services_title">Platstjänster</string>
-    <string name="cgm_readiness_location_services_ready_detail">Platstjänster är på för äldre BLE-skanning.</string>
-    <string name="cgm_readiness_location_services_detail">På Android 6-11 kan BLE-skanning misslyckas när systemplats är av.</string>
-    <string name="cgm_readiness_notification_permission_title">Aviseringsbehörighet</string>
-    <string name="cgm_readiness_notification_permission_ready_detail">Aviseringsbehörighet är tillåten.</string>
-    <string name="cgm_readiness_notification_permission_detail">Tillåt aviseringar så att glukosvärden, signalförlust och larm når dig.</string>
-    <string name="cgm_readiness_notifications_title">Appaviseringar</string>
-    <string name="cgm_readiness_notifications_ready_detail">Appaviseringar är aktiverade.</string>
-    <string name="cgm_readiness_notifications_detail">Aktivera appaviseringar så att pågående glukosstatus och larm visas.</string>
+    <string name="cgm_readiness_location_services_detail">På Android 6-11 kan BLE-skanning misslyckas när systemplats är av</string>
+    <string name="cgm_readiness_notifications_off">Aviseringar är avstängda</string>
+    <string name="cgm_readiness_notification_permission_detail">Du kan missa glukoslarm och varningar om förlorad signal</string>
+    <string name="cgm_readiness_notifications_title">Aviseringar</string>
     <string name="cgm_readiness_exact_alarm_title">Exakta larm</string>
-    <string name="cgm_readiness_exact_alarm_ready_detail">Schemaläggning av exakta larm är tillåten.</string>
-    <string name="cgm_readiness_exact_alarm_detail">Tillåt exakta larm för pålitliga påminnelser, återanslutningskontroller och tidskritiska larm.</string>
+    <string name="cgm_readiness_exact_alarm_detail">Tillåt exakta larm för pålitliga påminnelser, återanslutningskontroller och tidskritiska larm</string>
+    <string name="cgm_readiness_alarm_over_apps_title">Visa över andra appar</string>
+    <string name="cgm_readiness_alarm_over_apps_detail">Utan den här behörigheten visas ett larm bara som en avisering medan du använder en annan app</string>
     <string name="cgm_readiness_full_screen_title">Helskärmslarm</string>
-    <string name="cgm_readiness_full_screen_ready_detail">Larm får väcka den låsta skärmen.</string>
-    <string name="cgm_readiness_full_screen_detail">Utan denna behörighet väcker larm inte längre en låst skärm utan visas bara som en avisering. Android kan ta bort den vid varje appuppdatering – kontrollera efter uppdateringar.</string>
-    <string name="cgm_readiness_battery_title">Obegränsat batteri</string>
-    <string name="cgm_readiness_battery_ready_detail">Androids batterioptimering är avstängd för appen.</string>
-    <string name="cgm_readiness_battery_detail">Stäng av batterioptimering så att BLE i bakgrunden, larm och nätverkssynk inte stoppas.</string>
+    <string name="cgm_readiness_full_screen_detail">Utan denna behörighet väcker larm inte längre en låst skärm utan visas bara som en avisering. Android kan ta bort den vid varje appuppdatering – kontrollera efter uppdateringar</string>
+    <string name="cgm_readiness_battery_restricted">Begränsad batterianvändning</string>
+    <string name="cgm_readiness_battery_unrestricted">Obegränsad batterianvändning</string>
+    <string name="cgm_readiness_battery_detail">Android kan pausa avläsningar och larm</string>
     <string name="cgm_readiness_dnd_title">Stör ej-åtkomst</string>
-    <string name="cgm_readiness_dnd_ready_detail">Stör ej-åtkomst är tillåten för larmbeteende.</string>
-    <string name="cgm_readiness_dnd_detail">Tillåt Stör ej-åtkomst om akuta glukoslarm ska bryta igenom tysta lägen.</string>
+    <string name="cgm_readiness_dnd_detail">Tillåt Stör ej-åtkomst om akuta glukoslarm ska bryta igenom tysta lägen</string>
     <string name="cgm_readiness_overlay_title">Flytande glukosöverlägg</string>
-    <string name="cgm_readiness_overlay_not_needed_detail">Flytande glukos är av, så överläggsbehörighet behövs inte.</string>
-    <string name="cgm_readiness_overlay_ready_detail">Överläggsbehörighet finns för Flytande glukos.</string>
-    <string name="cgm_readiness_overlay_detail">Tillåt visning över andra appar innan Flytande glukos används.</string>
+    <string name="cgm_readiness_overlay_detail">Tillåt visning över andra appar innan Flytande glukos används</string>
     <string name="cgm_readiness_data_saver_title">Bakgrundsdata</string>
-    <string name="cgm_readiness_data_saver_ready_detail">Datasparare blockerar inte nätverk i bakgrunden.</string>
-    <string name="cgm_readiness_data_saver_detail">Tillåt bakgrundsdata om du använder Nightscout, spegling, klockor, follower-synk eller molntjänster.</string>
+    <string name="cgm_readiness_data_saver_detail">Datasparläget kan blockera delning och synkronisering</string>
     <string name="cgm_readiness_nfc_title">NFC för Libre-skanning</string>
-    <string name="cgm_readiness_nfc_ready_detail">NFC är på för Libre-skanning.</string>
-    <string name="cgm_readiness_nfc_detail">Slå på NFC om du skannar eller startar Libre-sensorer med telefonen.</string>
-    <string name="cgm_readiness_manufacturer_title">Tillverkarens bakgrundskontroller</string>
-    <string name="cgm_readiness_manufacturer_detail">Granska tillverkarens batteri, autostart, viloläge och bakgrundsaktivitet. Android kan inte rapportera alla tillverkarspecifika blockeringar.</string>
+    <string name="cgm_readiness_nfc_detail">Slå på NFC om du skannar eller startar Libre-sensorer med telefonen</string>
+    <string name="cgm_readiness_manufacturer_title">Bakgrundsaktivitet</string>
+    <string name="cgm_readiness_manufacturer_detail">Om värden slutar komma när skärmen är släckt, kontrollera batteri- och autostartinställningarna</string>
     <string name="mirror_invalid_qr_data">Ogiltiga QR-data</string>
     <string name="mirror_host_error_hostname_too_long">Värdnamnet är för långt</string>
     <string name="mirror_host_error_database_busy">Databasen är upptagen, försök igen</string>
@@ -2017,6 +2003,26 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="haptic_profile_steady">Jämn</string>
     <string name="haptic_profile_strong">Stark</string>
     <string name="haptic_profile_escalating">Eskalerande</string>
+    <string name="glucifer_delivery_failed">Leverans till Glucifer HA misslyckades; nytt försök väntar</string>
+    <string name="glucifer_not_acknowledged">Glucifer HA bekräftade inte data; nytt försök väntar</string>
+    <string name="glucifer_qr_confirm">Använd mottagaren på %1$s?</string>
+    <string name="glucifer_journal_help">Skickar insulin- och kolhydratposter när de skapas, ändras eller tas bort. Avstängning raderar journalen i Home Assistant efter nästa lyckade anslutning.</string>
+    <string name="glucifer_journal_notes">Inkludera anteckningar och anteckningsposter</string>
+    <string name="glucifer_journal_failed">Mottagning av journalen bekräftades inte</string>
+    <string name="glucifer_description">Skicka valda data till Home Assistant</string>
+    <string name="glucifer_glucose_required">Glukos och mättid skickas alltid. Välj varje ytterligare datafält och larm nedan.</string>
+    <string name="glucifer_delta">Glukosförändring (5 min)</string>
+    <string name="glucifer_rate">Förändringshastighet</string>
+    <string name="glucifer_raw">Råa glukosvärden</string>
+    <string name="glucifer_auto">Automatiskt kalibrerat glukos</string>
+    <string name="glucifer_fallback_help">Efter denna tid utan lyckad liveuppdatering kontrolleras ändrade data. Oförändrade data skickas inte.</string>
+    <string name="glucifer_background_spacing_help">Begränsar hur snabbt väntande bakgrundsdata skickas. Startar inte periodiska uppdateringar. Händelser i realtid har företräde.</string>
+    <string name="glucifer_all_spacing_help">Sprider liveuppdateringar och bakgrundsanrop. Väntande uppdateringar skickas när pausen har gått.</string>
+    <string name="glucifer_all_spacing_title">Paus mellan alla anrop</string>
+    <string name="glucifer_live_bypass_help">På: nya glukosvärden, journaländringar och larm skickas snabbt, högst en gång per sekund. Av: pausen nedan gäller även dessa.</string>
+    <string name="glucifer_phone_battery">Telefonens batterinivå</string>
+    <string name="glucifer_sensor_id">Sensoridentifierare</string>
+    <string name="glucifer_sensor_generation">Sensorgeneration</string>
     <string name="outbound_api_title">API-mål</string>
     <string name="outbound_api_desc">Presetbaserad leverans till chattbotar, webhooks och nöd-SMS</string>
     <string name="outbound_api_settings_title">API-mål</string>
@@ -2024,11 +2030,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_destinations">Mål</string>
     <string name="outbound_api_add_destination">Lägg till mål</string>
     <string name="outbound_api_no_destinations">Inga mål tillagda</string>
+    <string name="outbound_api_empty_hint">Skicka glukosvärden till en bot eller webbhook, eller varningar via sms.</string>
     <string name="outbound_api_delete_destination_message">%1$s tas bort.</string>
     <string name="outbound_api_destination_name">Målnamn</string>
     <string name="outbound_api_preset_custom_json">Egen webhook</string>
     <string name="outbound_api_preset_telegram">Telegram-bot</string>
-    <string name="outbound_api_preset_gluco_watch_vk">VK-direktmeddelande</string>
+    <string name="outbound_api_preset_gluco_watch_vk">VK · Kompakt GV</string>
     <string name="outbound_api_preset_vk">VK-textmeddelande</string>
     <string name="outbound_api_provider">Måltyp</string>
     <string name="outbound_api_provider_webhook">Webhook JSON</string>
@@ -2044,35 +2051,24 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="outbound_api_headers">Rubriker</string>
     <string name="outbound_api_headers_placeholder">Authorization: Bearer token</string>
     <string name="outbound_api_message_template">Meddelandemall</string>
-    <string name="outbound_api_template_desc">Tryck på en token nedan för att infoga den.</string>
+    <string name="outbound_api_template_desc">Tryck på en token nedan för att infoga den</string>
     <string name="outbound_api_insulin_tokens">Insulintyper</string>
-    <string name="outbound_api_insulin_tokens_desc">Varje aktiv insulintyp har taggar för sin senaste dos, dess tid, minuter sedan, återstående enheter och dagens summa.</string>
+    <string name="outbound_api_insulin_tokens_desc">Varje aktiv insulintyp har taggar för sin senaste dos, dess tid, minuter sedan, återstående enheter och dagens summa</string>
     <string name="outbound_api_min_interval">Minsta intervall (minuter)</string>
-    <string name="outbound_api_min_interval_desc">0 skickar varje accepterat livevärde.</string>
-    <string name="outbound_api_trigger">Utlösare</string>
-    <string name="outbound_api_change_trigger">Ändra</string>
-    <string name="outbound_api_trigger_always">Varje accepterat värde</string>
-    <string name="outbound_api_trigger_always_desc">Använd bara dubblett- och intervallgränser.</string>
-    <string name="outbound_api_trigger_at_or_below">Vid eller under låg gräns</string>
-    <string name="outbound_api_trigger_at_or_below_desc">Skicka när glukos är vid eller under det låga värdet.</string>
-    <string name="outbound_api_trigger_at_or_above">Vid eller över hög gräns</string>
-    <string name="outbound_api_trigger_at_or_above_desc">Skicka när glukos är vid eller över det höga värdet.</string>
-    <string name="outbound_api_trigger_outside_range">Utanför låg/hög-intervall</string>
-    <string name="outbound_api_trigger_outside_range_desc">Skicka när glukos passerar någon gräns.</string>
-    <string name="outbound_api_trigger_low_threshold">Låg gräns (%1$s)</string>
-    <string name="outbound_api_trigger_high_threshold">Hög gräns (%1$s)</string>
-    <string name="outbound_api_trigger_summary_always">Varje accepterat värde</string>
-    <string name="outbound_api_trigger_summary_low">Vid eller under %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_high">Vid eller över %1$s %2$s</string>
-    <string name="outbound_api_trigger_summary_range">Vid eller under %1$s eller vid eller över %2$s %3$s</string>
+    <string name="outbound_api_min_interval_desc">Ange 0 för att ta bort minimiintervallet</string>
+    <string name="outbound_api_trigger">När ska värden skickas?</string>
+    <string name="outbound_api_trigger_summary_always">Alla glukosvärden</string>
+    <string name="outbound_api_trigger_summary_low">Vid eller under %1$s</string>
+    <string name="outbound_api_trigger_summary_high">Vid eller över %1$s</string>
+    <string name="outbound_api_trigger_summary_range">≤ %1$s eller ≥ %2$s</string>
     <string name="outbound_api_bubble_title">Telegram-bubbla</string>
     <string name="outbound_api_bubble_refresh_title">Uppdatera på plats</string>
-    <string name="outbound_api_bubble_refresh_desc">Inom uppdateringsfönstret redigeras samma bubbla i stället för att skicka en ny.</string>
+    <string name="outbound_api_bubble_refresh_desc">Inom uppdateringsfönstret redigeras samma bubbla i stället för att skicka en ny</string>
     <string name="outbound_api_bubble_refresh_window">Uppdateringsfönster (minuter)</string>
     <string name="outbound_api_bubble_suppress_title">Hoppa över om värdet är oförändrat</string>
-    <string name="outbound_api_bubble_suppress_desc">Redigera inte bubblan när den senaste avläsningen matchar det senast skickade värdet.</string>
+    <string name="outbound_api_bubble_suppress_desc">Redigera inte bubblan när den senaste avläsningen matchar det senast skickade värdet</string>
     <string name="outbound_api_bubble_stale_title">Visa meddelande om missad avläsning vid tystnad</string>
-    <string name="outbound_api_bubble_stale_desc">Skicka ett inaktuellt eller missat meddelande om ingen ny avläsning kommer i tid.</string>
+    <string name="outbound_api_bubble_stale_desc">Skicka ett inaktuellt eller missat meddelande om ingen ny avläsning kommer i tid</string>
     <string name="outbound_api_bubble_stale_threshold">Tröskel för inaktuell (minuter)</string>
     <string name="outbound_api_bubble_missed_threshold">Tröskel för missad (minuter)</string>
     <string name="outbound_api_decrease_value">Minska värdet</string>
@@ -2097,7 +2093,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_format_json">Glukos-JSON</string>
     <string name="api_source_format_gluco_watch">VK kompakt text</string>
     <string name="api_source_poll_seconds">Pollintervall (sekunder)</string>
-    <string name="api_source_poll_seconds_desc">Minst 30 sekunder.</string>
+    <string name="api_source_poll_seconds_desc">Minst 30 sekunder</string>
     <string name="api_source_status_idle">API-källa inaktiv</string>
     <string name="api_source_status_following">Följer API-källa</string>
     <string name="api_source_status_syncing">Uppdaterar API-källa</string>
@@ -2105,29 +2101,23 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="api_source_status_config_needed">Ange käll-URL</string>
     <string name="api_source_status_no_readings">Inga API-värden ännu</string>
     <string name="api_source_status_sync_failed">Synk av API-källa misslyckades</string>
-    <string name="outbound_api_preset_sheet_title">Välj destinationspreset</string>
-    <string name="outbound_api_preset_custom_json_desc">POST normaliserad glukos-JSON till valfri endpoint</string>
-    <string name="outbound_api_preset_telegram_desc">Skickar text via Telegram Bot API. URL:en kan peka på en relay</string>
-    <string name="outbound_api_preset_gluco_watch_vk_desc">Skickar kompakt GV-text via VK-communitymeddelanden</string>
-    <string name="outbound_api_preset_vk_desc">Skickar läsbar glukostext via VK-communitymeddelanden</string>
-    <string name="outbound_api_change_preset">Ändra</string>
-    <string name="outbound_api_telegram_recipient_help">Använd numeriskt chat-ID eller @kanalnamn. En person måste starta boten först.</string>
-    <string name="outbound_api_vk_recipient_help">Använd numeriska VK-användar- eller peer-ID:n. Varje mottagare måste skriva till communityn först.</string>
-    <string name="outbound_api_url_template_help">Stöder {token}; använd en relay-URL om api.telegram.org inte nås.</string>
-    <string name="api_source_preset">Källpreset</string>
-    <string name="api_source_preset_sheet_title">Välj källpreset</string>
+    <string name="outbound_api_telegram_recipient_help">Använd numeriskt chat-ID eller @kanalnamn. En person måste starta boten först</string>
+    <string name="outbound_api_vk_recipient_help">Använd numeriska VK-användar- eller peer-ID:n. Varje mottagare måste skriva till communityn först</string>
+    <string name="outbound_api_url_template_help">Stöder {token}; använd en relay-URL om api.telegram.org inte nås</string>
+    <string name="api_source_import_readings">Importera mätvärden</string>
+    <string name="api_source_preset">Förinställning</string>
     <string name="api_source_preset_custom_json">Egen JSON-endpoint</string>
-    <string name="api_source_preset_custom_json_desc">Pollar en URL som returnerar det normaliserade glukos-JSON-schemat.</string>
+    <string name="api_source_preset_custom_json_desc">Pollar en URL som returnerar det normaliserade glukos-JSON-schemat</string>
     <string name="api_source_preset_telegram">Telegram-botuppdateringar</string>
-    <string name="api_source_preset_telegram_desc">Pollar Telegram-botuppdateringar och importerar JSON eller kompakta GV-värden.</string>
+    <string name="api_source_preset_telegram_desc">Pollar Telegram-botuppdateringar och importerar JSON eller kompakta GV-värden</string>
     <string name="api_source_preset_vk_direct">VK-direktmeddelandehistorik</string>
-    <string name="api_source_preset_vk_direct_desc">Pollar VK-meddelanden och importerar kompakta GV-värden.</string>
+    <string name="api_source_preset_vk_direct_desc">Pollar VK-meddelanden och importerar kompakta GV-värden</string>
     <string name="api_source_vk_token">VK-token</string>
     <string name="api_source_vk_sender_id">Avsändar- eller peer-ID</string>
-    <string name="api_source_vk_note">Använder kompakta VK-meddelanden. Meddelanden äldre än 24 timmar kan försvinna.</string>
+    <string name="api_source_vk_note">Använder kompakta VK-meddelanden. Meddelanden äldre än 24 timmar kan försvinna</string>
     <string name="api_source_telegram_token">Telegram-bottoken</string>
     <string name="api_source_telegram_chat_ids">Tillåtna chatt-ID:n</string>
-    <string name="api_source_telegram_note">Telegram sparar botuppdateringar i upp till 24 timmar. Ange ett eller flera chatt-ID:n eller användarnamn vars botmeddelanden får importeras.</string>
+    <string name="api_source_telegram_note">Telegram sparar botuppdateringar i upp till 24 timmar. Ange ett eller flera chatt-ID:n eller användarnamn vars botmeddelanden får importeras</string>
     <string name="status_waiting_for_data">Ansluten, väntar på data…</string>
     <string name="status_sensor_not_found">Sensorn hittades inte i närheten</string>
     <string name="status_auth_failed">Autentiseringen misslyckades</string>
@@ -2505,12 +2495,12 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sensor_handover_multiple_text">Sensorn har löpt ut, men flera efterföljande sensorer är aktiva. Automatiskt byte hoppades över; byt manuellt.</string>
     <string name="sensor_handover_successor_ready">Efterföljande sensor är redo; det automatiska bytet tar över vid utgång</string>
     <string name="nightscout_upload_iob">Skicka aktivt insulin</string>
-    <string name="nightscout_upload_iob_desc">Använd Jugglucos IOB i stället för Nightscouts</string>
+    <string name="nightscout_upload_iob_desc">Använd Glucys IOB i stället för Nightscouts</string>
     <string name="journal_iob_source_remote">Värden från den uppladdande enheten (Nightscout)</string>
     <string name="ottai_cloud_unbind_title">Koppla bort sensorn permanent?</string>
-    <string name="ottai_cloud_unbind_message">%1$s tas bort permanent från detta Ottai-konto. Kontot kan därefter inte längre hämta dess autentiseringsuppgifter och sensorn fungerar inte längre i den officiella Ottai-appen. Autentiseringsuppgifter och sensorstatus som redan sparats i JugglucoNG ändras inte. Detta kan inte ångras.</string>
+    <string name="ottai_cloud_unbind_message">%1$s tas bort permanent från detta Ottai-konto. Kontot kan därefter inte längre hämta dess autentiseringsuppgifter och sensorn fungerar inte längre i den officiella Ottai-appen. Autentiseringsuppgifter och sensorstatus som redan sparats i Glucy ändras inte. Detta kan inte ångras.</string>
     <string name="ottai_cloud_unbind_confirm">Koppla bort permanent</string>
-    <string name="ottai_cloud_unbind_success">Sensorn har kopplats bort permanent från Ottai. Sensorn och sparade uppgifter i JugglucoNG ändrades inte.</string>
+    <string name="ottai_cloud_unbind_success">Sensorn har kopplats bort permanent från Ottai. Sensorn och sparade uppgifter i Glucy ändrades inte.</string>
     <string name="ottai_cloud_unbind_failed">Det gick inte att koppla bort sensorn från Ottai.</string>
     <string name="ottai_disconnect_forget_unbind">Ta bort inloggningsuppgifter och koppla från</string>
     <string name="ottai_disconnect_forget_unbind_desc">Raderar de sparade nycklarna och kopplar bort sensorn från Ottai-kontot. Den kan inte anslutas igen.</string>
@@ -2570,7 +2560,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <!-- Emergency SMS destination -->
     <string name="outbound_api_preset_sms">Nöd-SMS</string>
-    <string name="outbound_api_preset_sms_desc">Skicka meddelande när ett larm förblir obesvarat, ett värde blir kritiskt eller dataanslutningen försvinner</string>
     <string name="sms_section_who">Vem det gäller</string>
     <string name="sms_subject_name">Namn</string>
     <string name="sms_subject_name_help">Placeras först i varje meddelande, till exempel ”Mia: larm LÅG obesvarat”.</string>
@@ -2596,8 +2585,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_alarm_types_desc">Bara valda larm får skicka SMS.</string>
     <string name="sms_critical_title">Kritiska värden</string>
     <string name="sms_critical_desc">Skicka när glukosen passerar dessa gränser.</string>
-    <string name="sms_critical_low">Kritiskt låg (%1$s)</string>
-    <string name="sms_critical_high">Kritiskt hög (%1$s)</string>
+    <string name="sms_critical_low">Kritiskt låg</string>
+    <string name="sms_critical_high">Kritiskt hög</string>
     <string name="sms_critical_grace">Respittid (min)</string>
     <string name="sms_critical_ignores_ack">Skicka även efter kvittering</string>
     <string name="sms_critical_ignores_ack_desc">Att kvittera ett larm är inte samma sak som att behandla en känning.</string>
@@ -2624,7 +2613,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_max_per_hour">Max meddelanden per timme</string>
     <string name="sms_max_per_day">Max meddelanden per dygn</string>
     <string name="sms_sent_today">Skickade senaste 24 timmarna: %1$d</string>
-    <string name="sms_permission_desc">JugglucoNG behöver behörighet att skicka SMS innan den här destinationen fungerar.</string>
+    <string name="sms_permission_desc">Glucy behöver behörighet att skicka SMS innan den här destinationen fungerar.</string>
     <string name="sms_permission_grant">Tillåt</string>
     <string name="sms_no_telephony">Den här enheten kan inte skicka SMS.</string>
     <string name="sms_preview_title">Förhandsvisning</string>
@@ -2642,7 +2631,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sms_event_no_data">Inga sensordata på %1$d min</string>
     <string name="sms_event_all_clear">Faran över</string>
     <string name="sms_event_relay">Uppdatering (ingen dataanslutning)</string>
-    <string name="sms_event_test">Testmeddelande från JugglucoNG</string>
+    <string name="sms_event_test">Testmeddelande från Glucy</string>
     <string name="sms_body_no_reading">Inget värde än</string>
 
     <!-- In-app updates (GitHub releases) -->
@@ -2682,13 +2671,13 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="app_updates_verifying_title">Kontrollerar nedladdningen</string>
     <string name="app_updates_verifying_body">Signatur och version kontrolleras före installation.</string>
     <string name="app_updates_ready_title">%1$s klar att installera</string>
-    <string name="app_updates_ready_body">Android ber om bekräftelse. JugglucoNG stängs och öppnas igen; sensoranslutningar återupptas av sig själva.</string>
+    <string name="app_updates_ready_body">Android ber om bekräftelse</string>
     <string name="app_updates_up_to_date_title">Du har den senaste versionen</string>
     <string name="app_updates_last_checked">Senast kontrollerad %1$s</string>
     <string name="app_updates_never_checked">aldrig</string>
     <string name="app_updates_error_title">Kontrollen misslyckades</string>
-    <string name="app_updates_permission_title">Tillåt installation från JugglucoNG</string>
-    <string name="app_updates_permission_body">Android kräver en engångsbehörighet innan JugglucoNG kan installera sin egen uppdatering.</string>
+    <string name="app_updates_permission_title">Tillåt installation från Glucy</string>
+    <string name="app_updates_permission_body">Android kräver en engångsbehörighet innan Glucy kan installera sin egen uppdatering.</string>
     <string name="app_updates_permission_action">Öppna inställningar</string>
     <string name="app_updates_unsupported_store_title">Uppdateringar kommer från din appbutik</string>
     <string name="app_updates_unsupported_store_body">Den här kopian installerades av %1$s, som sköter uppdateringar själv.</string>
@@ -2699,11 +2688,11 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="app_updates_error_parse">Uppdateringskällan svarade med något oväntat.</string>
     <string name="app_updates_error_no_artifact">Senaste versionen saknar nedladdning för det här bygget.</string>
     <string name="app_updates_error_checksum">Nedladdningen stämde inte med sin kontrollsumma och togs bort.</string>
-    <string name="app_updates_error_signature">Den nedladdade APK-filen är signerad med en annan nyckel och togs bort. Installera bara JugglucoNG från den officiella utgivningssidan.</string>
+    <string name="app_updates_error_signature">Den nedladdade APK-filen är signerad med en annan nyckel och togs bort. Installera bara Glucy från den officiella utgivningssidan.</string>
     <string name="app_updates_error_package">Den nedladdade APK-filen hör till en annan app.</string>
     <string name="app_updates_error_downgrade">Den versionen är inte nyare än den installerade.</string>
     <string name="app_updates_error_storage">Inte tillräckligt med ledigt utrymme för nedladdningen.</string>
-    <string name="app_updates_error_install_permission">JugglucoNG får ännu inte installera appar.</string>
+    <string name="app_updates_error_install_permission">Glucy får ännu inte installera appar.</string>
     <string name="app_updates_error_install_failed">Installationen slutfördes inte.</string>
     <string name="app_updates_error_cancelled">Installationen avbröts.</string>
     <string name="app_updates_source_title">Uppdateringskälla</string>
@@ -2768,6 +2757,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <string name="status_watch_reading">Klockan läser av den här sensorn</string>
     <string name="return_sensor_to_phone">Flytta tillbaka sensorn till telefonen</string>
+    <string name="sibionics_v3_return_to_phone">Flytta tillbaka sensorn till telefonen och stäng av automatisk växling innan du ändrar Adaptive V3.</string>
     <string name="clone_take_over_sensor">Ta över sensorn</string>
     <string name="clone_return_sensor_to_sender">Lämna tillbaka sensorn till avsändaren</string>
     <string name="wear_prediction_title">Prognos</string>
@@ -2867,6 +2857,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="quiet_window_select_end_time">Tyst till</string>
     <string name="sibionics_adaptive_v2">Adaptive V2 (experimentell)</string>
     <string name="sibionics_adaptive_v2_desc">Oberoende skattning av sensortillstånd med sannolikt intervall</string>
+    <string name="sibionics_adaptive_v3">Adaptive V3 (experimentell, utan tillverkaralgoritm)</string>
+    <string name="sibionics_adaptive_v3_desc">Öppen fysisk modell med sannolikt intervall</string>
     <string name="glucose_likely_range">Sannolikt intervall</string>
     <string name="glucose_likely_range_value">sannolikt intervall %1$s–%2$s</string>
     <string name="glucose_estimated">Uppskattat glukos</string>
@@ -3006,7 +2998,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="wearos_config_title">Wear OS-konfiguration</string>
     <string name="watch_status_section">Klockstatus</string>
     <string name="watch_none_found">Inga Wear OS-klockor hittades</string>
-    <string name="watch_none_found_hint">Öppna Juggluco på klockan och tryck sedan på uppdatera</string>
+    <string name="watch_none_found_hint">Öppna Glucy på klockan och tryck sedan på uppdatera</string>
     <string name="watch_routing_section">Dirigering</string>
     <string name="watch_enter_amounts">Ange mängder på klockan</string>
     <string name="watch_enter_amounts_on">Poster gjorda på klockan sparas och synkas till telefonen.</string>
@@ -3054,6 +3046,8 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="aidex_adaptive_v2_desc">Adaptiv uppskattning från råsignalen med ett sannolikt intervall</string>
     <string name="aidex_algorithm_rebuilding">Räknar om sensorhistoriken</string>
     <string name="aidex_algorithm_failed">Kunde inte räkna om sensorhistoriken</string>
+    <string name="voice_sensor_connection_sound">Ljud vid sensoranslutning</string>
+    <string name="voice_sensor_connection_desc">När sensorn ansluts för första gången eller efter ett längre avbrott</string>
     <string name="voice_chime_title">Signal före glukos</string>
     <string name="voice_chime_desc">Först en kort ton, så att du lyssnar när värdet läses upp</string>
     <string name="voice_speak_twice_title">Läs upp två gånger</string>
@@ -3079,7 +3073,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="data_smoothing_target_sent_desc">Sändningar och uppladdningar till andra appar</string>
     <string name="data_smoothing_fewer_summary_format">Färre mätvärden: %1$s</string>
     <string name="data_smoothing_collapse_desc_match">Ett värde var %1$d min</string>
-    <string name="data_smoothing_collapse_desc_capped">Ett värde var 5:e min, utjämnat över %1$d min</string>
     <string name="data_smoothing_preserve_originals">De ursprungliga mätvärdena sparas</string>
     <string name="data_smoothing_scope_current_only">Endast aktuellt glukosvärde</string>
     <string name="data_smoothing_scope_chart_and_current">Diagram och aktuellt glukosvärde</string>
@@ -3096,7 +3089,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
 
     <string name="alert_sound_volume">Volym för larmljud</string>
     <string name="watch_forwarding_section">Via telefonaviseringar</string>
-    <string name="watch_forwarding_title">Vidarebefordra glukos</string>
+    <string name="watch_forwarding_title">Vidarebefordran av aviseringar</string>
     <string name="watch_forwarding_standard">Standard-Android</string>
     <string name="watch_forwarding_alarms_only">Endast larm</string>
     <string name="watch_forwarding_every_reading">Varje nytt värde</string>
@@ -3131,7 +3124,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="dexcom_share_warning">Inofficiellt gränssnitt: Dexcom kan ändra eller blockera det när som helst. Detta är inte en funktion i en medicinteknisk produkt.</string>
     <string name="stream_history_mode">Strömmade+Historiska</string>
     <string name="history_stream_mode">Historiska+Strömmade</string>
-    <string name="libre_history_mode_caption">Historiken är sensorns eget värde, sparat var 15:e minut och cirka 16 minuter efter strömmen. Tills en minuts historik har kommit används strömmen i dess ställe.</string>
+    <string name="libre_history_mode_caption">Strömmade värden visas i realtid. Sensorn sparar historiken var 15:e minut; den kommer cirka 16 minuter senare. I kombinerade lägen är den första källan den primära. Strömmade värden används tills historiken kommer.</string>
     <!-- Settings tab -->
     <string name="settings_section_display">Visning</string>
     <string name="settings_section_sharing">Delning</string>
@@ -3296,6 +3289,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     </plurals>
     <string name="nightscout_upload_sensor_start">Skicka sensorstart</string>
     <string name="nightscout_upload_sensor_start_desc">Skicka en Sensor Start-händelse per sensor (ålder, typ och serienummer)</string>
+
+    <!-- Glucifer setup and compact destination controls. -->
+    <string name="glucifer_data_title">Ytterligare data</string>
+    <string name="glucifer_live_short">Skicka ändringar direkt</string>
+    <string name="glucifer_spacing_summary">Minst %1$s mellan förfrågningar</string>
+    <string name="glucifer_fallback_short">Kontroll efter inaktivitet</string>
+    <string name="glucifer_spacing_short">Intervall för bakgrundsförfrågningar</string>
+    <string name="glucifer_help_install">1. Lägg till pannal/glucifer-ha i HACS som en anpassad integration i Home Assistant. Installera, starta om och lägg till Glucifer HA under Enheter och tjänster.</string>
+    <string name="glucifer_help_pair">2. Öppna integrationens konfiguration. Skanna QR-koden här eller klistra in hela anslutningsadressen. Håll adressen hemlig.</string>
+    <string name="glucifer_help_test">3. Aktivera destinationen och skicka ett testmeddelande. Kontrollera värdet i Home Assistant. Ändringar sparas automatiskt.</string>
+    <string name="glucifer_setup_guide">Öppna installationsguiden</string>
     <string name="ican_calibration_marker">Kalibrering (F6)</string>
     <string name="ican_calibration_status">Kalibrering</string>
     <string name="ican_calibration_installed">Installerad</string>
@@ -3448,7 +3452,6 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="food_move_up">Flytta upp</string>
     <string name="food_move_down">Flytta ner</string>
     <string name="scan_sensor_qr">Skanna sensorns QR-kod</string>
-    <string name="spanish">Spanska</string>
     <string name="portuguese_portugal">Portugisiska (Portugal)</string>
     <string name="portuguese_brazil">Portugisiska (Brasilien)</string>
     <string name="floating_layout_reading">Mätvärde</string>
@@ -3519,9 +3522,9 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_settings_desc">Mottagar-ID och anslutningsuppgifter</string>
     <string name="libre3_managed_receiver_account">Använd LibreView-kontots ID</string>
     <string name="libre3_managed_receiver_desc">Mottagar-ID %1$s</string>
-    <string name="libre3_managed_identity_none">Inte hämtade</string>
+    <string name="libre3_managed_identity_none">Inte konfigurerade</string>
     <string name="libre3_managed_identity_list">Appidentitetsuppsättning %1$s: %2$s</string>
-    <string name="libre3_managed_identity_desc">JugglucoNG hämtar normalt uppgifterna när du skannar en Libre 3-sensor.</string>
+    <string name="libre3_managed_identity_desc">Glucy använder dessa uppgifter för att ansluta till Libre 3-sensorer.</string>
     <string name="libre3_managed_receiver_own">Telefonens mottagar-ID %1$s</string>
     <string name="libre3_managed_receiver_help">Använd samma mottagar-ID när du flyttar en aktiv sensor.</string>
     <string name="libre3_managed_credentials">Anslutningsuppgifter</string>
@@ -3530,7 +3533,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_remove_title">Ta bort anslutningsuppgifterna?</string>
     <string name="libre3_managed_remove_desc">Anslutna sensorer kan sluta skicka mätvärden tills uppgifterna har återställts.</string>
     <string name="libre3_managed_identity_source">Källa %1$s (sha256 %2$s…) från %3$s</string>
-    <string name="libre3_managed_identity_download">Hämta identiteter</string>
+    <string name="libre3_managed_identity_download">Ställ in anslutningsuppgifter</string>
     <string name="libre3_managed_source_url">URL till identitetskälla (https)</string>
     <string name="libre3_managed_source_digest">Identitetsfilens SHA-256</string>
     <string name="libre3_managed_source_save">Använd denna källa</string>
@@ -3540,14 +3543,16 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="libre3_managed_identity_remove">Ta bort</string>
     <string name="libre3_managed_identity_imported">%1$d appidentiteter importerade</string>
     <string name="libre3_managed_identity_import_failed">Kunde inte läsa in anslutningsuppgifter: %1$s</string>
-    <string name="libre3_managed_identity_missing">Under Sensorer öppnar du Lägg till sensor → Libre → Libre 3 för att hämta anslutningsuppgifterna.</string>
+    <string name="libre3_managed_identity_missing">Öppna Sensorer → Lägg till sensor → Libre → Libre 3 för att ställa in anslutningsuppgifterna.</string>
     <string name="libre3_status_services_missing">Sensorns tjänster saknas; försöker igen</string>
     <string name="libre3_lingo_identity_missing">Under Sensorer öppnar du Lägg till sensor → Libre → Libre 3 för att importera en Lingo-identitetsfil före skanningen.</string>
     <string name="libre3_lingo_version_unsupported">Den här Lingo-sensorn använder en säkerhetsversion som inte stöds.</string>
     <string name="libre3_status_certificate_rejected">Sensorcertifikatet känns inte igen; skanna sensorn igen</string>
+    <string name="libre3_status_data_quality">Inget mätvärde (datakvalitet)</string>
     <string name="libre3_status_identity_missing">Ingen Libre 3-appidentitet importerad</string>
     <string name="libre3_status_lingo_identity_missing">Ingen Lingo-appidentitet importerad</string>
     <string name="libre3_status_identity_rejected">Sensorn accepterade inte appidentiteten</string>
+    <string name="libre3_status_rescan_nfc">Skanna sensorn igen via NFC i automatiskt läge med den parkopplade telefonen</string>
     <string name="libre3_managed_receiver_save_failed">Mottagar-ID kunde inte sparas. Kontrollera enhetens lagring och försök igen. NFC-parkoppling är blockerad tills ID har sparats.</string>
 
     <string name="font_weight_light">Lätt</string>
@@ -3578,6 +3583,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="sensor_status_streaming_awaiting_data">Strömmar (väntar på data)</string>
     <string name="ottai_status_needs_cloud_bind">Kräver molnkoppling</string>
     <string name="anytime_status_fetching_history">Hämtar historik %1$d/%2$d</string>
+    <string name="anytime_status_missing_records">Inget värde: tidigare sensordata saknas</string>
     <string name="anytime_status_ending_cycle">Avslutar cykel</string>
     <string name="anytime_status_end_cycle_failed">Det gick inte att avsluta cykeln</string>
     <string name="language_available_title">Tillgängliga språk</string>
@@ -3668,7 +3674,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="clarity_read_settings_error">Det går inte att läsa Clarity-inställningarna</string>
     <string name="clarity_save_settings_error">Det går inte att spara Clarity-inställningarna</string>
     <string name="clarity_unavailable">Clarity-uppladdning är inte tillgänglig i den här versionen</string>
-    <string name="clarity_warning">Inofficiellt: JugglucoNG loggar in och laddar upp på samma sätt som Dexcoms egen app. Dexcom kan ändra eller blockera detta när som helst.</string>
+    <string name="clarity_warning">Inofficiellt: Glucy loggar in och laddar upp på samma sätt som Dexcoms egen app. Dexcom kan ändra eller blockera detta när som helst.</string>
     <string name="dashboard_glucose_chart_dots">Visa glukosvärden som punkter</string>
     <string name="dashboard_glucose_chart_dot_size">Punktstorlek i glukosdiagrammet</string>
     <!-- FreeStyle Libre 2 reader on a USB cable -->
@@ -3694,6 +3700,17 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="anytime_setup_qr_invalid">Det här är inte en giltig kalibrerings-QR-kod för Anytime. Rensa fältet för att fortsätta utan QR-kod eller skanna sensorns kalibrerings-QR-kod.</string>
     <string name="anytime_setup_qr_wrong_label">Det här verkar vara en produkt-/UDI-etikett, inte en kalibrerings-QR-kod. Rensa fältet för att fortsätta utan QR-kod eller skanna sensorns kalibrerings-QR-kod.</string>
     <string name="anytime_setup_qr_accepted">Kalibrerings-QR-kod godkänd · K=%1$s R=%2$s · %3$d d</string>
+    <string name="anytime_setup_qr_accepted_kr">Kalibrerings-QR-kod godkänd · K=%1$s R=%2$s</string>
+    <string name="anytime_setup_qr_missing_title">Kalibrerings-QR-kod saknas</string>
+    <string name="anytime_setup_qr_missing_message">Utan kalibrerings-QR-koden från sensorns förpackning kan appen bara gissa. Glukosvärdena kan bli alldeles för låga eller för höga.</string>
+    <string name="anytime_setup_qr_missing_continue">Fortsätt utan QR-kod</string>
+    <string name="anytime_setup_qr_use_with">Använd med %1$s</string>
+    <string name="anytime_setup_qr_waiting">Koden används inte ännu. Sensorn visas här när den hittas. Om en annan app är ansluten till sensorn, stäng den appen först.</string>
+    <string name="anytime_setup_running_title">Bär du redan den här sensorn?</string>
+    <string name="anytime_setup_running_message">Om den redan är igång, låt den fortsätta: en omstart upprepar uppvärmningen. Välj ”Ny sensor” bara om du precis har satt på den.</string>
+    <string name="anytime_setup_running_keep">Låt den fortsätta</string>
+    <string name="anytime_setup_running_new">Ny sensor</string>
+    <string name="calibration_signal_too_low">Inte kalibrerad: sensorsignalen är för svag för kalibrering.</string>
     <string name="heart_rate_chart_title">Puls i diagrammet</string>
     <string name="heart_rate_chart_desc">Puls från Health Connect</string>
     <string name="heart_rate_chart_off">Av</string>
@@ -3711,7 +3728,7 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="android_auto_glucose_title">Glukos</string>
     <string name="android_auto_loading">Läser in glukos…</string>
     <string name="android_auto_no_current_reading">Inget aktuellt glukosvärde</string>
-    <string name="android_auto_open_phone">Öppna JugglucoNG på telefonen och kontrollera sensoranslutningen.</string>
+    <string name="android_auto_open_phone">Öppna Glucy på telefonen och kontrollera sensoranslutningen.</string>
     <string name="android_auto_trend">Trend %1$s</string>
     <string name="android_auto_measured_at">Mätt kl. %1$s · %2$s</string>
     <string name="android_auto_just_now">just nu</string>
@@ -3755,4 +3772,86 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="health_connect_section_import">Import</string>
     <string name="health_connect_manage_permissions_title">Hantera behörigheter</string>
     <string name="health_connect_manage_permissions_with_count">Hantera behörigheter (%1$d/%2$d)</string>
+    <string name="glucy_rename_title">JugglucoNG heter nu Glucy</string>
+    <string name="glucy_rename_body">Nytt namn och ny ikon. Dina sensorer, mätvärden och inställningar finns kvar.</string>
+    <string name="wear_open_status_title">Status och inställningar</string>
+    <string name="wear_reset_defaults_confirm">Återställ Wear OS-routning på denna klocka och återgå till sensoranslutning via telefonen?</string>
+    <string name="wear_route_via_phone">Via telefon</string>
+    <string name="wear_detail_node_id">Klock-ID</string>
+    <string name="wear_detail_history_chunks">%1$s (%2$d delar)</string>
+    <string name="wear_detail_network_info">Nätverksinfo</string>
+    <string name="wear_updates_title">Klockapp och uppdateringar</string>
+    <string name="wear_alarms_title">Klocklarm</string>
+    <string name="wear_setup_watch">Konfigurera en klocka</string>
+    <string name="wear_sheet_phone_version">Telefonapp</string>
+    <string name="wear_sheet_watch_version">Klockapp</string>
+    <string name="wear_install_steps_heading">Så installerar eller uppdaterar du</string>
+    <string name="wear_status_protocol_mismatch">Inkompatibel klockversion</string>
+    <string name="wear_updates_protocol_mismatch">Uppdatera telefon- och klockappen till matchande versioner</string>
+    <string name="wear_watches_section">Klockor</string>
+    <string name="wear_phone_activity">Wear OS-aktivitet på den här telefonen</string>
+    <string name="wear_history_attempt">Senaste försöket att överföra historik</string>
+    <string name="wear_request_queued">Begäran köad</string>
+    <string name="wear_no_watch_connected_short">Ej ansluten</string>
+    <string name="wear_open_on_watch">Öppna Glucy på klockan</string>
+    <string name="wear_debug_apk">Använd felsöknings-APK:n för Wear OS</string>
+    <string name="wear_wireless_debug">Aktivera trådlös felsökning</string>
+    <string name="wear_install_on_watch">Installera på klockan</string>
+    <string name="wear_installing">Installerar…</string>
+    <string name="wear_use_installer">Med ADB eller en Wear OS-installerare</string>
+    <string name="wear_developer_options">Klockans inställningar › Utvecklaralternativ</string>
+    <string name="wear_matching_build">Använd motsvarande Wear OS-version</string>
+    <string name="wear_same_wifi">Anslut båda enheterna till samma wifi-nätverk</string>
+    <string name="wear_pair_new">Tryck på Parkoppla ny enhet på klockan</string>
+    <string name="wear_check_address">Kontrollera adressen på klockan</string>
+    <string name="wear_disable_debug">Stäng av trådlös felsökning</string>
+    <string name="wear_no_release">Ingen matchande klockapp hittades för den här versionen.</string>
+    <string name="wear_pair_again">Öppna Parkoppla ny enhet på klockan och försök igen.</string>
+    <string name="wear_last_received">Senast mottaget på den här klockan</string>
+    <string name="wear_check_watch_build">Kontrollera klockans app</string>
+    <string name="wear_checking_watch_build">Kontrollerar klockans app…</string>
+    <string name="wear_watch_build_matches">Klockans app matchar telefonens</string>
+    <string name="wear_matching_watch_build_available">En matchande version finns tillgänglig för klockan</string>
+    <string name="wear_watch_build_newer">Klockans app är nyare än telefonens</string>
+    <string name="wear_watch_build_unverified">Det gick inte att verifiera versionen som är installerad på klockan</string>
+    <string name="wear_install_matching_build_action">Installera matchande version</string>
+    <string name="wear_watch_app_installed">Appen har installerats på klockan</string>
+    <string name="wear_adb_manage">ADB-parkoppling</string>
+    <string name="wear_adb_saved">Parkoppling sparad</string>
+    <string name="wear_adb_not_saved">Inte sparad</string>
+    <string name="wear_adb_pair_action">Parkoppla och installera om</string>
+    <string name="wear_adb_pair_again_action">Parkoppla igen och installera om</string>
+    <string name="wear_adb_forget">Glöm parkopplingen på den här telefonen</string>
+    <string name="wear_adb_forget_on_watch">På klockan: Trådlös felsökning › Parkopplade enheter</string>
+    <string name="wear_adb_management_description">Parkoppla via trådlös felsökning för att installera appen</string>
+    <string name="wear_adb_saved_unavailable">Det gick inte att återansluta med den sparade parkopplingen. Kontrollera trådlös felsökning eller parkoppla igen.</string>
+    <string name="wear_adb_completion_description">Återanvänd parkopplingen i 7 dagar så länge trådlös felsökning är aktiverad</string>
+    <string name="wear_adb_keep_updates">Spara för framtida uppdateringar</string>
+    <string name="wear_adb_tear_down">Slutför utan att spara</string>
+    <string name="wear_adb_forget_confirmation">Den sparade parkopplingen tas bort från den här telefonen. Du måste parkoppla igen för att installera uppdateringar på klockan.</string>
+
+    <string name="journal_type_blood_pressure">Blodtryck</string>
+    <string name="journal_bp_value_mmhg">%1$d/%2$d mmHg</string>
+    <string name="journal_bp_pulse_value">%1$d bpm</string>
+    <string name="journal_dashboard_blood_pressure_desc">Markeringar i diagrammet för importerat blodtryck</string>
+    <string name="health_connect_import_blood_pressure_title">Blodtryck</string>
+    <string name="health_connect_import_blood_pressure_desc">Lägg till blodtrycksmätningar i dagboken</string>
+    <string name="health_connect_blood_pressure_permission_needed">Tillåt blodtrycksåtkomst i Health Connect</string>
+
+    <string name="health_connect_import_resting_heart_rate_title">Vilopuls</string>
+    <string name="health_connect_import_resting_heart_rate_desc">Visa markörer för vilopuls och blodtryckspuls</string>
+    <string name="health_connect_resting_heart_rate_permission_needed">Tillåt åtkomst till vilopuls i Health Connect</string>
+    <string name="resting_heart_rate_tooltip_value">Vilopuls %1$d bpm</string>
+
+    <string name="wear_alarms_independent_title">Separat ljud och vibration</string>
+    <string name="wear_alarms_independent_off_desc">Klockan använder telefonens larmljud och vibration</string>
+    <string name="wear_alarms_independent_on_desc">Gränsvärden och larmvillkor fortsätter synkroniseras med telefonen</string>
+    <string name="wear_alarms_following_phone">Följer telefonen</string>
+    <string name="wear_alarms_all_title">Alla klocklarm</string>
+    <string name="wear_alarms_all_enabled">På för alla larm</string>
+    <string name="wear_alarms_some_enabled">%1$d av %2$d larm</string>
+    <string name="wear_alarms_phone_settings_desc">Gränsvärden, scheman och aktiverade larm</string>
+    <string name="glucifer_journal_clear_title">Rensa Home Assistant-dagboken?</string>
+    <string name="glucifer_journal_clear_body">Stoppar dagbokssynkroniseringen och raderar posterna i Home Assistant efter nästa lyckade anslutning. Posterna i Glucy finns kvar.</string>
+    <string name="glucifer_journal_clear_action">Rensa och stoppa synkronisering</string>
 </resources>

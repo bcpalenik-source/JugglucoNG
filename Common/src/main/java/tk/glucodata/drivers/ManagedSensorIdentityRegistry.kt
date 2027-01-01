@@ -77,6 +77,24 @@ object ManagedSensorIdentityRegistry {
             .distinct()
             .toList()
 
+    /** Prove this native slot belongs to the exact managed record, not another
+     * sensor accepted by the display/suffix alias matcher. No stream acquisition. */
+    fun exactPersistedNativeFamily(sensorId: String, nativeIndex: Int): ManagedSensorUiFamily? {
+        if (nativeIndex < 0) return null
+        val owner = all.singleOrNull { adapter ->
+            adapter.hasPersistedManagedRecord(sensorId) &&
+                adapter.resolveCanonicalSensorId(sensorId).equals(sensorId, ignoreCase = true)
+        } ?: return null
+        val expectedNames = listOfNotNull(sensorId, owner.resolveNativeSensorName(sensorId)) +
+            owner.resolveNativeHistorySensorNames(sensorId)
+        return owner.uiFamily.takeIf {
+            expectedNames.any { name ->
+                tk.glucodata.Natives.resolveFullSensorName(name).equals(name, ignoreCase = true) &&
+                    tk.glucodata.Natives.getSensorIndex(name) == nativeIndex
+            }
+        }
+    }
+
     fun createManagedCallback(context: Context, sensorId: String, dataptr: Long): SuperGattCallback? =
         orderedAdapters(sensorId, context)
             .mapNotNull { it.createManagedCallback(context, sensorId, dataptr) }
@@ -127,6 +145,11 @@ object ManagedSensorIdentityRegistry {
                     "Refusing ambiguous persisted sensor removal for $normalized: " +
                         owners.joinToString { it.javaClass.simpleName }
                 )
+            }
+            // Refused or incomplete removal must not turn a persisted
+            // phone-prepared standby lane into an independent local collector.
+            if (Applic.isWearable && owners.size <= 1 && resolvePersistedFamily(normalized) == null) {
+                tk.glucodata.WearDirectSetup.forgetPreparedLane(context, normalized)
             }
         }
         ManagedSensorViewModeStore.clear(context, sensorId)

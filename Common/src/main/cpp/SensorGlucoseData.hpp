@@ -52,6 +52,8 @@ inline int getpagesize(void) {
 
 #include "inout.hpp"
 #include "wearhistoryorigin.hpp"
+#include "wearclonesource.hpp"
+#include "managedpresentationlifecycle.hpp"
 #include "wearsyncedprecision.hpp"
 #include "nightscouthistoryprogress.hpp"
 
@@ -247,6 +249,35 @@ class SensorGlucoseData {
   // inline static  const string basedir{FILEDIR};
 public:
   WearHistoryOrigin wearHistoryOrigin;
+#ifdef WEAROS
+  // Process-local: a fresh ownership receipt is process-local as well. A
+  // failed store or a peer import with the same timestamp cannot establish
+  // physical-source publication authority.
+  WearCloneCommitProof wearCloneCommitProof;
+  void noteWearCloneCommit(time_t timestamp, bool local) {
+    const auto *terminal = lastValidStream();
+    if (terminal && terminal->t == timestamp)
+      wearCloneCommitProof.note(terminal->t, local);
+  }
+  bool hasWearCloneLocalCommit(uint32_t timestamp) const {
+    return wearCloneCommitProof.matches(timestamp);
+  }
+  int wearCloneCommitSource(uint32_t timestamp) const {
+    return wearCloneCommitProof.source(timestamp);
+  }
+  bool noteWearCloneCompanionCommit(uint32_t timestamp) {
+    const auto *terminal = lastValidStream();
+    if (!terminal || terminal->t != timestamp) return false;
+    wearCloneCommitProof.noteCompanion(timestamp);
+    return wearCloneCommitProof.source(timestamp) == 2;
+  }
+#else
+  void noteWearCloneCommit(time_t, bool) {}
+  bool hasWearCloneLocalCommit(uint32_t) const { return false; }
+  int wearCloneCommitSource(uint32_t) const { return 0; }
+  bool noteWearCloneCompanionCommit(uint32_t) { return false; }
+#endif
+
   mutable WearSyncedPrecision wearSyncedPrecision;
   struct updatestate {
     uint32_t scanstart;
@@ -757,7 +788,7 @@ public:
     if (!poll)
       return 0;
     const ptrdiff_t idx = poll - polls.data();
-    if (idx >= 0 && idx < (ptrdiff_t)polls.size())
+    if (idx >= 0 && static_cast<size_t>(idx) < std::min(polls.size(), rawpolls.size()))
       return rawpolls[idx].raw;
     return 0;
   }
@@ -835,6 +866,36 @@ public:
                      info && info->managedFamilyCode() == 9u ? size_t{32 * 24 * 60} : size_t{0}}),
                  static_cast<size_t>(std::numeric_limits<int32_t>::max())));
   }
+  // Ordinary Clone and read-only Watch Clone both write these native arrays
+  // from outside their current mapping. Reserve only the mobile receiver's
+  // poll arrays; Wear/other builds keep their original virtual-space budget.
+  static constexpr size_t externalPollReservation() {
+#if defined(__ANDROID__) && !defined(WEAROS)
+    return maxminutes;
+#else
+    return 0;
+#endif
+  }
+
+  bool refreshMirrorPollStorage() {
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+    const auto *info = getinfo();
+    if (!info) return false;
+    const size_t required = info->pollcount;
+    if (required <= pollStorageCapacity()) return true;
+    // The stream completion follows data, raw and temperature writes. Expose
+    // only backed ranges, and publish the poll array last: readers may already
+    // hold ScanData pointers, so none of these mappings can move.
+    const bool ready = rawpolls.refreshExternalGrowth(pathconcat(sensordir, "rawpolls.dat"), required) &&
+                       temppolls.refreshExternalGrowth(pathconcat(sensordir, "temppolls.dat"), required) &&
+                       polls.refreshExternalGrowth(pathconcat(sensordir, "polls.dat"), required);
+    if (!ready) {
+      LOGGER("Mirror poll range unavailable: required=%zu capacity=%zu\n", required, pollStorageCapacity());
+      return false;
+    }
+    return required <= pollStorageCapacity();
+  }
+
   size_t pollStorageCapacity() const {
     if (!polls.data() || !rawpolls.data() || !temppolls.data())
       return 0;
@@ -980,7 +1041,11 @@ public:
     return getstarttime() + expectedWearDuration();
   }
 
-  uint32_t getmaxtime() const {
+  // With customCalibrationExtension false, the record's own end before the
+  // rolling custom-calibration extension below: Clone's live cutoff uses
+  // that, so an expired record kept for history backfill does not stay
+  // eligible for live sending indefinitely.
+  uint32_t getmaxtime(bool customCalibrationExtension = true) const {
     auto *info = getinfo();
     if (!info)
       return 0;
@@ -1013,7 +1078,7 @@ public:
     // If user enabled Custom Calibration (index != 0), we allow the sensor to
     // remain active even if physically expired, to enable history backfill and
     // analysis.
-    if (info->useCustomCalibration) {
+    if (customCalibrationExtension && info->useCustomCalibration) {
       time_t now = ::time(nullptr);
       if (maxtime < now) {
         // Sensor is expired but Custom Cal is active. Extend logical life.
@@ -1529,6 +1594,51 @@ static int getgeneration(const char *info) {
     return info && isLibre2() && !isAiDex() && !hasLibrePatchInfo() &&
            !info->scancount && !info->endhistory;
   }
+  // The slot overlaps vendor authentication/QR data on real native sensors.
+  // Only a generic, credential-free poll shell can read or write it. A known
+  // native managed family must agree; a pure mirror may not have its stamp yet.
+  bool supportsManagedPresentationLifecycle(unsigned family) const {
+    const auto *info = getinfo();
+    return info && family > 0 && family <= 15 && isMirrorShell() &&
+        !info->haskAuth && !info->siIdlen &&
+        (!info->managedFamilyCode() || info->managedFamilyCode() == family);
+  }
+  static constexpr size_t managedPresentationLifecycleOffset() {
+    static_assert(sizeof(Info::reservedS) >= sizeof(ManagedPresentationLifecycle));
+    return offsetof(Info, reservedS);
+  }
+  std::optional<ManagedPresentationLifecycle> managedPresentationLifecycle() const {
+    const std::lock_guard<std::recursive_mutex> lock(pollWriteMutex());
+    if (!getinfo()) return std::nullopt;
+    ManagedPresentationLifecycle record{};
+    memcpy(&record, getinfo()->reservedS, sizeof(record));
+    if (!record.valid() || !supportsManagedPresentationLifecycle(record.family()))
+      return std::nullopt;
+    return record;
+  }
+  bool setManagedPresentationLifecycle(const ManagedPresentationLifecycle &record) {
+    const std::lock_guard<std::recursive_mutex> lock(pollWriteMutex());
+    if (!record.valid() || !supportsManagedPresentationLifecycle(record.family())) return false;
+    auto *slot = getinfo()->reservedS;
+    if (!memcmp(slot, &record, sizeof(record))) return false;
+    memcpy(slot, &record, sizeof(record));
+    return true;
+  }
+  // Explicit sensor removal only; do not zero unowned/reserved credential bytes.
+  bool clearManagedPresentationLifecycle() {
+    const std::lock_guard<std::recursive_mutex> lock(pollWriteMutex());
+    if (!managedPresentationLifecycle()) return false;
+    memset(getinfo()->reservedS, 0, sizeof(ManagedPresentationLifecycle));
+    return true;
+  }
+  bool managedPresentationLifecycleHoldsRoster(uint32_t now, bool inactive) const {
+    if (inactive) return false;
+    const std::lock_guard<std::recursive_mutex> lock(pollWriteMutex());
+    const auto lifecycle = managedPresentationLifecycle();
+    if (!lifecycle) return false;
+    const auto *terminal = lastValidStream();
+    return terminal && lifecycle->holdsRoster(now, terminal->gettime(), inactive, maxbluetoothage);
+  }
   bool hasTemporaryStreamOrigin() const {
     const auto *info = getinfo();
     // An older writer can change the origin without clearing the new bit.
@@ -1731,7 +1841,8 @@ bool libreviewable() const {
                             uint32_t sensorStart = 0) {
     if ((wearDays != 10 && wearDays != 15) || sensorgegs.size() > sizeof(Info::siId))
       return false;
-    LOGGER("mkdatabaseDex %s payload length=%zu\n", sensordir.data(), sensorgegs.size());
+    LOGGER("mkdatabaseDex %s payload length=%zu\n",
+           dexcom::redactSensorPathForLog(sensordir).c_str(), sensorgegs.size());
     mkdir(sensordir.data(), 0700);
     pathconcat infoname(sensordir, infopdat);
     if (access(infoname, F_OK) != -1) {
@@ -1905,11 +2016,11 @@ private:
       : sensordir(sensordir), meminfo(sensordir, infopdat, sizeof(struct Info)),
         historydata(sensordir, "data.dat", initialHistoryBytes()),
         scansize(maxscansize()), scans(sensordir, "current.dat", scansize),
-        polls(sensordir, "polls.dat", pollStorageSize(minimumPollRecords)),
+        polls(sensordir, "polls.dat", pollStorageSize(minimumPollRecords), externalPollReservation()),
         rawpolls(sensordir, "rawpolls.dat",
-                 pollStorageSize(minimumPollRecords)),
+                 pollStorageSize(minimumPollRecords), externalPollReservation()),
         temppolls(sensordir, "temppolls.dat",
-                  pollStorageSize(minimumPollRecords)),
+                  pollStorageSize(minimumPollRecords), externalPollReservation()),
         trends(sensordir, trendsdat, scansize), specstart(spec),
         polluit(baseuit, "polls.dat"), rawpolluit(baseuit, "rawpolls.dat"),
         temppolluit(baseuit, "temppolls.dat"), infopath(baseuit, infopdat),
@@ -1924,10 +2035,12 @@ private:
 #endif
         ,
         sensorIndex(sensorindex) {
-    LOGGER("%p=SensorGlucoseData(%s)\n", this, baseuit.data());
+    LOGGER("%p=SensorGlucoseData(%s)\n", this,
+           dexcom::redactSensorPathForLog(baseuit).c_str());
     if (error()) {
-      LOGGER("SensorGlucoseData %s %s Error\n", sensordir.data(),
-             baseuit.data());
+      LOGGER("SensorGlucoseData %s %s Error\n",
+             dexcom::redactSensorPathForLog(sensordir).c_str(),
+             dexcom::redactSensorPathForLog(baseuit).c_str());
       return;
     }
     repairPollMetadata();
@@ -2178,6 +2291,9 @@ uint32_t getlastpolltime() const {
 
   bool savepoll(time_t tim, int id, int glu, int trend, float change,
                 int raw = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     if (pollcount()) {
       int count = pollcount() - 1;
       int previd = polls[count].id;
@@ -2206,6 +2322,9 @@ uint32_t getlastpolltime() const {
 
   bool savestreamonly(time_t tim, int id, int glu, int trend, float change,
                       int raw = 0, uint16_t temp = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     if (pollcount()) {
       const int prev = pollcount() - 1;
       if (polls[prev].id >= id)
@@ -2217,6 +2336,9 @@ uint32_t getlastpolltime() const {
 
   void savestream(time_t tim, int id, int glu, int trend, float change,
                   int raw = 0, uint16_t temp = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     if (isInResetMode()) {
       // In reset mode, use special insert logic that doesn't corrupt history
       saveStreamAgain(tim, id, glu, trend, change, raw, temp);
@@ -2229,6 +2351,9 @@ uint32_t getlastpolltime() const {
 
   bool saveStreamAgain(time_t tim, int id, int glu, int trend, float change,
                        int raw = 0, uint16_t temp = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     auto *info = getinfo();
     const size_t capacity = pollStorageCapacity();
     if (!info || capacity == 0)
@@ -2263,11 +2388,16 @@ uint32_t getlastpolltime() const {
       return true;
     }
     info->pollcount = newCount;
+    if (glu != 0)
+      noteWearCloneCommit(tim, true);
     return false;
   }
   bool saveglucosedata(Mmap<ScanData> &streamscans, uint32_t &count, time_t tim,
                        int id, int glu, int trend, float change, int raw = 0,
                        uint16_t temp = 0) {
+#ifdef WEAROS
+    const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
+#endif
     const size_t capacity =
         &streamscans == &polls ? pollStorageCapacity() : streamscans.size();
     if (count >= capacity) {
@@ -2283,6 +2413,8 @@ uint32_t getlastpolltime() const {
       clearWearPrecision(count);
     }
     count++;
+    if (&streamscans == &polls && glu != 0)
+      noteWearCloneCommit(tim, true);
     return true;
   }
   bool hasStreamID(const int id) const {
@@ -2343,7 +2475,8 @@ uint32_t getlastpolltime() const {
     if (pollcount() || getstarttime() != start || slot < 0 ||
         !dexTimeFitsSlot(slot, tim))
       return false;
-    return savepollallIDs<300>(tim, slot, glu, trend, change);
+    // The setup anchor was measured by the peer, not this device's radio.
+    return savepollallIDs<300>(tim, slot, glu, trend, change, 0, 0, false);
   }
   // Before #767 was fixed, readings mirrored from the paired watch were
   // stored here at minute indices, padding the stream days past the live
@@ -2519,7 +2652,8 @@ uint32_t getlastpolltime() const {
   }
   template <int secs>
   bool savepollallIDs(time_t tim, const int id, int glu, int trend,
-                      float change, int raw = 0, uint16_t temp = 0) {
+                      float change, int raw = 0, uint16_t temp = 0,
+                      bool localCommit = true) {
     const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
     int count =
         savepollallIDsonly<secs>(tim, id, glu, trend, change, raw, temp);
@@ -2531,11 +2665,14 @@ uint32_t getlastpolltime() const {
       if (id < getinfo()->pollstart)
         getinfo()->pollstart = id;
     }
+    if (id == pollcount() - 1 && glu != 0)
+      noteWearCloneCommit(tim, localCommit);
     return true;
   }
   template <int secs>
   bool savepollallIDsQuiet(time_t tim, const int id, int glu, int trend,
-                           float change, int raw = 0, uint16_t temp = 0) {
+                           float change, int raw = 0, uint16_t temp = 0,
+                           bool localCommit = true) {
     const std::lock_guard<std::recursive_mutex> writing(pollWriteMutex());
     int count =
         savepollallIDsonlyQuiet<secs>(tim, id, glu, trend, change, raw, temp);
@@ -2547,6 +2684,8 @@ uint32_t getlastpolltime() const {
       if (id < getinfo()->pollstart)
         getinfo()->pollstart = id;
     }
+    if (id == pollcount() - 1 && glu != 0)
+      noteWearCloneCommit(tim, localCommit);
     return true;
   }
 
@@ -3115,6 +3254,11 @@ void setbackuptime(int ind,uint32_t starttime) {
       return;
     const std::lock_guard<std::recursive_mutex> rebasing(pollWriteMutex());
 
+    // Nightscout indexes getPolldata() relative to pollstart. The old
+    // offset is meaningless after clearing the polls. Rewind even at zero
+    // so a late acknowledgement cannot skip the new window.
+    nightscoutHistoryProgress.rewind(0, info->nightiter);
+
     // The Health Connect cursor is a poll index, and direct-stream indices
     // count minutes from starttime. Left alone it points into the old window:
     // past pollcount the export stalls, and once pollcount catches up it
@@ -3219,8 +3363,95 @@ public:
     return 2;
   }
 
+  // Watch Clone uses the same authenticated pairing trust model as ordinary
+  // phone-to-phone Clone; wearCloneMetadataParts still omits pairing keys,
+  // BLE addresses, and QR setup strings.
+  bool canShareWearCloneReadOnly() const { return true; }
+
+  // Explicit read-only schema using existing info.dat offsets. Never send
+  // the raw prefix/union/device address from an authenticated sensor. Sparse
+  // writes also avoid clearing credentials independently provisioned by a
+  // receiver. Keep the native time grid and display/geometry flags unchanged.
+  std::vector<subdata> wearCloneMetadataParts(Info &safe) const {
+    const auto &src = *getinfo();
+    std::memset(&safe, 0, sizeof(safe));
+    safe.starttime = src.starttime;
+    safe.lastscantime = src.lastscantime;
+    safe.starthistory = src.starthistory;
+    safe.endhistory = src.endhistory;
+    safe.scancount = src.scancount;
+    safe.startid = src.startid;
+    safe.interval = src.interval;
+    safe.pollstart = src.pollstart;
+    safe.dupl = src.dupl;
+    safe.dexcom = src.dexcom;
+    safe.days = src.days;
+    safe.sibionics = src.sibionics;
+    safe.lastLifeCountReceived = src.lastLifeCountReceived;
+    safe.lastHistoricLifeCountReceivedPos = src.lastHistoricLifeCountReceivedPos;
+    safe.streamingIsEnabled = src.streamingIsEnabled;
+    safe.aidex = src.aidex;
+    safe.accuChek = src.accuChek;
+    safe.air = src.air;
+    safe.setManagedFamilyCode(src.managedFamilyCode());
+    safe.temporaryStreamStart = src.temporaryStreamStart;
+    std::vector<subdata> parts;
+    if (!canShareWearCloneReadOnly()) return parts;
+    const auto add = [&](int off, int len) {
+      parts.push_back({reinterpret_cast<const senddata_t *>(&safe) + off, off, len});
+    };
+    add(0, offsetof(Info, pin));
+    // Legacy Libre 3 has a real PIN in this union; Sibionics has no
+    // warmup/duration here. Only read the duration union for other kinds.
+    if (!libreviewLibre3() && !isSibionics()) {
+      safe.warmup = src.warmup;
+      safe.wearduration = src.wearduration;
+      add(offsetof(Info, pin), sizeof(Info::pin));
+    }
+    add(offsetof(Info, lastLifeCountReceived),
+        sizeof(Info::lastLifeCountReceived) + sizeof(Info::lastHistoricLifeCountReceivedPos));
+    // This union is ident on native Libre 2 and askEarlier on Air.
+    // Only the explicit duration/warmup slice is meaningful on these lanes.
+    if (!isAir() && (isLibre3() || isSibionics() ||
+                    (src.managedFamilyCode() != 0 && src.wearduration2 >= 24 * 60))) {
+      safe.wearduration2 = src.wearduration2;
+      safe.warmup2 = src.warmup2;
+      add(offsetof(Info, wearduration2), sizeof(Info::wearduration2) + sizeof(Info::warmup2));
+    }
+    if (isSibionics()) {
+      safe.notchinese = src.notchinese;
+      safe.siType = src.siType;
+      add(offsetof(Info, siDeviceNamelen) - 1, 1);
+    }
+    // Family/kind flags sit immediately before the Bluetooth address. The
+    // address, authentication bytes, setup identities, and per-host cursors
+    // are not included. Do not copy pollcount until its actual data is sent.
+    add(offsetof(Info, streamingIsEnabled), sizeof(Info::streamingIsEnabled));
+    // For ordinary native Libre the default family-byte is already zero.
+    // Leave it alone so an independently provisioned receiver retains auth12.
+    if (src.managedFamilyCode() != 0 || src.aidex || src.accuChek)
+      add(offsetof(Info, deviceaddress) - 1, 1);
+    add(offsetof(Info, customCalIndex) + sizeof(Info::customCalIndex), 1);
+    return parts;
+  }
+
+  bool sendWearCloneMetadata(crypt_t *pass, Connect *connect) {
+    Info safe{};
+    const auto parts = wearCloneMetadataParts(safe);
+    return !parts.empty() && connect->senddata(pass, parts, infopath);
+  }
+
   int updatestream(crypt_t *pass, Connect *connect, int ind, int sensindex,
                    int sendscan) {
+    return updatestreamInternal(pass, connect, ind, sensindex, sendscan, nullptr);
+  }
+  int updatestreamWearClone(crypt_t *pass, Connect *connect, int ind,
+                             int sensindex, int sendscan, const std::string &profile) {
+    return updatestreamInternal(pass, connect, ind, sensindex, sendscan, &profile);
+  }
+  int updatestreamInternal(crypt_t *pass, Connect *connect, int ind,
+                           int sensindex, int sendscan, const std::string *sourceProfile) {
+    const bool wearSource = sourceProfile != nullptr;
     getinfo()->update[ind].changedstreamstart = false;
     int streamstart = getinfo()->update[ind].streamstart;
     LOGGER(
@@ -3235,32 +3466,63 @@ public:
     constexpr const int off = offsetof(Info, pollcount);
     constexpr const int len = offsetof(Info, streamingIsEnabled) +
                               sizeof(Info::streamingIsEnabled) - off;
-    memcpy(&pollinfo, meminfo.data() + off, len);
-    const int streamend =
-        std::min<int>(pollinfo.pollcount, pollStorageCapacity());
+    WearClonePollSnapshot<ScanData, RawData> snapshot;
+    int capturedSource = 0;
+    int streamend;
+    {
+      std::unique_lock<std::recursive_mutex> writing(pollWriteMutex(),
+                                                      std::defer_lock);
+      if (wearSource) writing.lock();
+      memcpy(&pollinfo, meminfo.data() + off, len);
+      streamend = std::min<int>(pollinfo.pollcount, pollStorageCapacity());
+      if (wearSource && !snapshot.capture(polls.data(), rawpolls.data(),
+                                           temppolls.data(), streamstart, streamend,
+                                           [this, &capturedSource](uint32_t t) { return (capturedSource = wearCloneCommitSource(t)) != 0; }))
+        return -1;
+    }
+#ifdef WEAROS
+    if (wearSource) {
+      if (!canShareWearCloneReadOnly()) return -1;
+      extern bool javaMaySendWearCloneLane(const char *, long long, int);
+      extern std::string javaExportCalibrationProfile(const char *);
+      // The copied terminal and the exact forwarded profile must still
+      // authorize this transfer. -1 is a deferred lane, not "unchanged".
+      if (!capturedSource || wearCloneCommitSource(snapshot.terminal) != capturedSource ||
+          !javaMaySendWearCloneLane(shortsensorname()->data(), snapshot.terminal, capturedSource) ||
+          javaExportCalibrationProfile(shortsensorname()->data()) != *sourceProfile)
+        return -1;
+    }
+#else
+    if (wearSource) return -1;
+#endif
     if (streamstart < streamend) {
       const struct ScanData *startstreambuf = polls.data();
       const uint16_t cmd = streamupdatecmd(sensindex);
 #ifndef NOLOG
-      const struct ScanData *fn = startstreambuf + streamstart;
+      const struct ScanData *fn = wearSource ? snapshot.polls.data()
+                                             : startstreambuf + streamstart;
       time_t tim = fn->t;
       LOGGER("GLU: streamstart=%d streamend=%d %s %.1f (%d) dowith=%d %s",
-             streamstart, streamend, polluit.data(), fn->getmgdL() / convfactordL,
+             streamstart, streamend,
+             dexcom::redactSensorPathForLog(polluit).c_str(),
+             fn->getmgdL() / convfactordL,
              fn->getmgdL(), cmd, ctime(&tim));
 #endif
 
-      if (!connect->senddata(pass, streamstart, startstreambuf + streamstart,
-                    startstreambuf + streamend, polluit)) {
+      const auto *streamBegin = wearSource ? snapshot.polls.data() : startstreambuf + streamstart;
+      const auto *streamEnd = wearSource ? snapshot.polls.data() + snapshot.polls.size() : startstreambuf + streamend;
+      if (!connect->senddata(pass, streamstart, streamBegin, streamEnd, polluit)) {
         LOGSTRING("GLU: senddata polls.dat failed\n");
         return 0;
       }
 
       // Send rawpolls.dat (raw sensor values) for the same range
       {
-        const struct RawData *rawbuf = rawpolls.data();
-        if (rawbuf) {
-          if (!connect->senddata(pass, streamstart, rawbuf + streamstart,
-                        rawbuf + streamend, rawpolluit)) {
+        const struct RawData *rawbuf = wearSource ? snapshot.raw.data() : rawpolls.data();
+        if (rawbuf && (!wearSource || !snapshot.raw.empty())) {
+          const auto *begin = wearSource ? rawbuf : rawbuf + streamstart;
+          const auto *end = wearSource ? rawbuf + snapshot.raw.size() : rawbuf + streamend;
+          if (!connect->senddata(pass, streamstart, begin, end, rawpolluit)) {
             LOGSTRING("GLU: senddata rawpolls.dat failed\n");
             return 0;
           }
@@ -3269,10 +3531,11 @@ public:
 
       // Send temppolls.dat (temperature values) for the same range
       {
-        const uint16_t *tempbuf = temppolls.data();
-        if (tempbuf) {
-          if (!connect->senddata(pass, streamstart, tempbuf + streamstart,
-                        tempbuf + streamend, temppolluit)) {
+        const uint16_t *tempbuf = wearSource ? snapshot.temperatures.data() : temppolls.data();
+        if (tempbuf && (!wearSource || !snapshot.temperatures.empty())) {
+          const auto *begin = wearSource ? tempbuf : tempbuf + streamstart;
+          const auto *end = wearSource ? tempbuf + snapshot.temperatures.size() : tempbuf + streamend;
+          if (!connect->senddata(pass, streamstart, begin, end, temppolluit)) {
             LOGSTRING("GLU: senddata temppolls.dat failed\n");
             return 0;
           }
@@ -3324,9 +3587,28 @@ public:
         vect.reserve(2);
         break;
       };
+      // A fresh read-only follower needs the same native geometry before
+      // interpreting the stream completion command, not the setup bytes.
+      std::unique_ptr<Info> safeMetadata;
+      if (wearSource) {
+        safeMetadata = std::make_unique<Info>();
+        const auto parts = wearCloneMetadataParts(*safeMetadata);
+        vect.insert(vect.end(), parts.begin(), parts.end());
+      }
       vect.push_back({reinterpret_cast<uint8_t *>(&pollinfo), off, len});
+      // Ordinary phone Clone and Wear Clone use the same optional
+      // presentation metadata slice, never the native poll-storage origin.
+      const auto lifecycle = managedPresentationLifecycle();
+      if (lifecycle)
+        vect.push_back({reinterpret_cast<const senddata_t *>(&*lifecycle),
+                        static_cast<int>(managedPresentationLifecycleOffset()),
+                        static_cast<int>(sizeof(*lifecycle))});
       bool updateStarttime = false;
-      if (isSibionics()) {
+      if (wearSource) {
+        if (wrotehistory)
+          vect.push_back({reinterpret_cast<const senddata_t *>(&endinfo),
+                          offsetof(Info, endStreamhistory), sizeof(endinfo)});
+      } else if (isSibionics()) {
         if (!getinfo()->update[ind].siStream && pollcount() > 0 &&
             getinfo()->siDeviceName[0] && getinfo()->deviceaddress[0] &&
             getinfo()->siDeviceNamelen > 3) {
@@ -3440,6 +3722,8 @@ private:
 public:
   int updatescan(crypt_t *pass, Connect *connect, int ind, int sensorindex, bool,
                  int sendstream);
+  int updatescanWearClone(crypt_t *pass, Connect *connect, int ind,
+                         int sensorindex, int sendstream);
   int updatescanalg(crypt_t *pass, Connect *connect, int ind, int sensorindex,
                     int alsostream) {
     return updatescan(pass, connect, ind, sensorindex, false, alsostream) & 3;

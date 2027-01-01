@@ -891,6 +891,8 @@ class AiDexBleManager(
         }
     }
 
+    override fun getReadingIntervalMinutes(): Int = (EXPECTED_LIVE_INTERVAL_MS / 60_000L).toInt()
+
     override fun supportsCustomAlgorithm(): Boolean = true
     internal fun appliedHistorySelection(): AiDexAlgorithmSelection = algorithmRuntime.controller.appliedSelection
     internal fun <T> withHistoryImportLock(work: () -> T): T = synchronized(algorithmRuntime.controller.lock) {
@@ -5114,6 +5116,17 @@ class AiDexBleManager(
         if (newest > 0) {
             lastOffsetMinutes = newest
             ensureSensorStartTime(now)
+        }
+        // Pick up any Direct handoff cursors persisted after an Auto standby callback
+        // was constructed at (0, 0), then apply the same cache-loss check used at construction.
+        if (historyRawNextIndex == 0 && historyBriefNextIndex == 0) {
+            val storedRawNext = readIntPref("historyRawNextIndex", 0)
+            val storedBriefNext = readIntPref("historyBriefNextIndex", 0)
+            if (storedRawNext > 0 || storedBriefNext > 0) {
+                historyRawNextIndex = storedRawNext
+                historyBriefNextIndex = storedBriefNext
+                rawCursorLostItsCache = historyRawNextIndex > historyBriefNextIndex
+            }
         }
         if (rawCursorLostItsCache) rewindRawHistoryCursor()
         val repairTime = sourceHistoryRepairTime

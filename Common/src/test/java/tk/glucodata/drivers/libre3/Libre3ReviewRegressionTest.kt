@@ -521,7 +521,7 @@ class Libre3ReviewRegressionTest {
             Libre3Persistence.saveSensor(context, record)
             Libre3Persistence.setBackfillMarks(context, sensor, 700, 690)
             val kAuth = ByteArray(16) { 7 }
-            assertTrue(Libre3Persistence.saveCachedAuth(context, sensor, kAuth, "v1/app", Libre3Persistence.credentialRevision(context)))
+            assertEquals(Libre3Persistence.AuthCacheResult.SAVED, Libre3Persistence.saveCachedAuth(context, sensor, kAuth, "v1/app", Libre3Persistence.credentialRevision(context)))
             ManagedCurrentSensor.set(sensor)
             SensorIdentity.invalidateCaches()
             val payload = ManagedSensorHandoff.createOutgoingPayload(context, refresh = true)
@@ -1037,7 +1037,7 @@ class Libre3ReviewRegressionTest {
         Libre3Persistence.clearIdentities(context)
         val keys = context.getSharedPreferences(Libre3Persistence.PREFS_NAME, Context.MODE_PRIVATE).all.keys
         assertFalse(keys.any { it.endsWith(".kauth") || it.startsWith("identity_payload.") })
-        assertFalse(Libre3Persistence.saveCachedAuth(context, sensor, ByteArray(16), "old/test", revision))
+        assertEquals(Libre3Persistence.AuthCacheResult.REVOKED, Libre3Persistence.saveCachedAuth(context, sensor, ByteArray(16), "old/test", revision))
         val result = runCatching { Libre3Persistence.installIdentities(context, "old", "0".repeat(64), byteArrayOf(), "test", revision) }
         assertTrue(result.exceptionOrNull() is IllegalStateException)
         assertFalse(Libre3Persistence.hasIdentities(context))
@@ -1133,6 +1133,7 @@ class Libre3ReviewApplication : Applic() { override fun onCreate() {} }
 class Libre3ReviewNatives {
     companion object {
         val wakes = mutableListOf<Long>()
+        var highPriority = false
         var libreviewWakes = 0
         var cloneWakes = 0
         var accountNumber = 0L
@@ -1152,6 +1153,7 @@ class Libre3ReviewNatives {
         var shellPtr = 1L
         var ensureShellCalls = 0
         fun reset() {
+            highPriority = false
             libreviewWakes = 0; cloneWakes = 0
             stockWrites = 0; resolvedWrites = 0; nativeSeconds.clear(); nativeWrites.clear(); nativeTrends.clear(); refusedSeconds = emptySet(); wearDays = 0; activationSec = 0L; wakes.clear(); accountNumber = 0L
             activeNames = emptyArray(); selectedName = null; finishedNames.clear()
@@ -1159,6 +1161,7 @@ class Libre3ReviewNatives {
             legacyAddress = null; legacyPin = null; legacyStartMs = 0L; legacyEndMs = 0L; freed.clear()
         }
         @JvmStatic @Implementation fun __staticInitializer__() {}
+        @JvmStatic @Implementation fun getpriority(): Boolean = highPriority
         @JvmStatic @Implementation fun setSensorWearDays(serial: String, days: Int) { wearDays = days }
         @JvmStatic @Implementation fun setManagedLibre3Activation(serial: String, seconds: Long) { activationSec = seconds }
         @JvmStatic @Implementation fun getlibreAccountIDnumber(): Long = accountNumber

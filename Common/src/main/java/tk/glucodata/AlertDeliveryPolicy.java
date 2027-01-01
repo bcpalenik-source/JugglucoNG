@@ -7,8 +7,8 @@ import java.util.Locale;
 /**
  * Pure alert delivery rules shared by the Java notification bridge and tests.
  *
- * Alarm mode is a full-screen alarm-window contract. A notification is only a
- * fallback when neither the direct launch nor queued backup can be established.
+ * Alarm mode is a full-screen alarm-window contract. Its notification is posted at
+ * once unless the window can be expected to open without it.
  * Both mode always keeps the user's explicitly selected second surface.
  */
 public final class AlertDeliveryPolicy {
@@ -41,11 +41,11 @@ public final class AlertDeliveryPolicy {
         return shouldAttemptAlarmWindow(normalizedMode);
     }
 
-    public static boolean shouldPostAlertNotification(String normalizedMode, boolean alarmWindowQueued) {
+    public static boolean shouldPostAlertNotification(String normalizedMode, boolean alarmWindowExpected) {
         if (BOTH.equals(normalizedMode) || NOTIFICATION_ONLY.equals(normalizedMode)) {
             return true;
         }
-        return !alarmWindowQueued;
+        return !alarmWindowExpected;
     }
 
     public static boolean shouldUseAlarmAudioStream(String normalizedMode, boolean disturb) {
@@ -73,6 +73,21 @@ public final class AlertDeliveryPolicy {
     /** With Do Not Disturb on and no override, the alert makes no sound and does not vibrate. */
     public static boolean dndBlocksEffects(boolean dndActive, boolean overrideDnd) {
         return dndActive && !overrideDnd;
+    }
+
+    /**
+     * Whether an active Do Not Disturb filter must be lifted so the alert's
+     * enabled audible or haptic effects can play. A quiet window that silences
+     * every enabled effect, or a silent alert with both sound and vibration off,
+     * must not lift Do Not Disturb; a vibration-only alert with Override DND on
+     * must lift it just like a sounding alert.
+     */
+    public static boolean shouldOverrideDndFilter(
+            boolean dndActive,
+            boolean overrideDnd,
+            boolean willPlaySound,
+            boolean willVibrate) {
+        return dndActive && overrideDnd && (willPlaySound || willVibrate);
     }
 
     /**

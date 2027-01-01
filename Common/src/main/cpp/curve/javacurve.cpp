@@ -110,7 +110,10 @@ jmethodID jdoglucose = nullptr, jupdateDevices = nullptr,
           jbluetoothEnabled = nullptr, jspeak = nullptr, jresetWearOS = nullptr,
           jbluePermission = nullptr;
 static jclass JNIHistorySyncAccess = nullptr;
-static jmethodID jhistoryMarkCloneSensor = nullptr,
+static jmethodID jhistoryRosterPublished = nullptr,
+                 jwearCloneLaneAllowed = nullptr,
+                 jhistoryRefreshManagedPresentationLifecycle = nullptr,
+                 jhistoryMarkCloneSensor = nullptr,
                  jhistoryReconcilePrimaryCloneSensor = nullptr,
                  jhistoryExportCloneIobSnapshot = nullptr,
                  jhistoryImportCloneIobSnapshot = nullptr,
@@ -131,6 +134,7 @@ static jmethodID jhistoryMarkCloneSensor = nullptr,
                  jhistoryResumeCloneRecoveryOutgoing = nullptr,
                  jhistorySyncSensor = nullptr,
                  jhistorySyncRecentSensor = nullptr,
+                 jhistorySyncSensorWindow = nullptr,
                  jhistoryForceFullSyncSensor = nullptr,
                  jhistoryMergeFullSyncSensor = nullptr;
 static jclass JNICalibrationProfileAccess = nullptr;
@@ -312,6 +316,15 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     if (cl) {
       JNIHistorySyncAccess = (jclass)env->NewGlobalRef(cl);
       env->DeleteLocalRef(cl);
+      jhistoryRosterPublished = env->GetStaticMethodID(
+          JNIHistorySyncAccess, "onNativeRosterPublished", "()V");
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      jwearCloneLaneAllowed = env->GetStaticMethodID(
+          JNIHistorySyncAccess, "maySendWearCloneLane", "(Ljava/lang/String;JI)Z");
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      jhistoryRefreshManagedPresentationLifecycle = env->GetStaticMethodID(
+          JNIHistorySyncAccess, "refreshManagedPresentationLifecycle", "(Ljava/lang/String;)V");
+      if (env->ExceptionCheck()) env->ExceptionClear();
       if (!(jhistoryMarkCloneSensor = env->GetStaticMethodID(
                 JNIHistorySyncAccess, "markCloneSensor",
                 "(Ljava/lang/String;ILjava/lang/String;)Z"))) {
@@ -453,6 +466,13 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
                 "(Ljava/lang/String;J)V"))) {
         LOGAR(
             R"(GetStaticMethodID(JNIHistorySyncAccess,"syncRecentSensorFromNative","(Ljava/lang/String;J)V") failed)"
+            "");
+      }
+      if (!(jhistorySyncSensorWindow = env->GetStaticMethodID(
+                JNIHistorySyncAccess, "syncSensorWindowFromNative",
+                "(Ljava/lang/String;J)V"))) {
+        LOGAR(
+            R"(GetStaticMethodID(JNIHistorySyncAccess,"syncSensorWindowFromNative","(Ljava/lang/String;J)V") failed)"
             "");
       }
       if (!(jhistoryForceFullSyncSensor = env->GetStaticMethodID(
@@ -599,6 +619,15 @@ bool bluetoothEnabled() {
 int bluePermission() {
   return getenv()->CallStaticIntMethod(JNIApplic, jbluePermission);
 }
+void javaMirrorRosterPublished() {
+  if (!JNIHistorySyncAccess || !jhistoryRosterPublished) return;
+  JNIEnv *env = getenv();
+  env->CallStaticVoidMethod(JNIHistorySyncAccess, jhistoryRosterPublished);
+  if (env->ExceptionCheck()) {
+    LOGAR("javaMirrorRosterPublished exception");
+    env->ExceptionClear();
+  }
+}
 void javaMirrorSyncSensor(const char *serial, bool forceFull, int cloneTransport,
                           const char *cloneConnectionIdentity) {
   if (!serial || !*serial) {
@@ -658,9 +687,11 @@ void javaMirrorSyncSensor(const char *serial, bool forceFull, int cloneTransport
   }
 }
 
-void javaMirrorSyncRecentSensor(const char *serial, int64_t anchorTimeMs,
-                                int cloneTransport, const char *cloneConnectionIdentity) {
-  if (!serial || !*serial || anchorTimeMs <= 0 || !JNIHistorySyncAccess) {
+static void invokeMirrorAuthorizedSensorSync(
+    const char *serial, int cloneTransport, const char *cloneConnectionIdentity,
+    const char *rejectedLog, const char *exceptionLog,
+    void (*invoke)(JNIEnv *, jstring, int64_t), int64_t timeArg) {
+  if (!serial || !*serial || !JNIHistorySyncAccess) {
     return;
   }
   JNIEnv *env = getenv();
@@ -672,17 +703,64 @@ void javaMirrorSyncRecentSensor(const char *serial, int64_t anchorTimeMs,
     accepted = env->CallStaticBooleanMethod(
         JNIHistorySyncAccess, jhistoryMarkCloneSensor,
         jserial, cloneTransport, jconnectionIdentity);
+    if (env->ExceptionCheck()) {
+      LOGAR("markCloneSensor exception");
+      env->ExceptionClear();
+      accepted = false;
+    }
   }
-  if (!env->ExceptionCheck() && accepted && jhistorySyncRecentSensor) {
-    env->CallStaticVoidMethod(JNIHistorySyncAccess, jhistorySyncRecentSensor,
-                              jserial, static_cast<jlong>(anchorTimeMs));
+  if (!accepted) {
+    env->DeleteLocalRef(jconnectionIdentity);
+    env->DeleteLocalRef(jserial);
+    LOGGER("%s\n", rejectedLog);
+    return;
   }
+  invoke(env, jserial, timeArg);
   env->DeleteLocalRef(jconnectionIdentity);
   env->DeleteLocalRef(jserial);
   if (env->ExceptionCheck()) {
-    LOGAR("javaMirrorSyncRecentSensor exception");
+    LOGGER("%s\n", exceptionLog);
     env->ExceptionClear();
   }
+}
+
+void javaMirrorSyncRecentSensor(const char *serial, int64_t anchorTimeMs,
+                                int cloneTransport, const char *cloneConnectionIdentity) {
+  if (anchorTimeMs <= 0) {
+    return;
+  }
+  invokeMirrorAuthorizedSensorSync(
+      serial, cloneTransport, cloneConnectionIdentity,
+      "Clone recent sensor sync rejected while local reception is disabled",
+      "javaMirrorSyncRecentSensor exception",
+      [](JNIEnv *env, jstring jserial, int64_t anchor) {
+        if (jhistorySyncRecentSensor) {
+          env->CallStaticVoidMethod(JNIHistorySyncAccess, jhistorySyncRecentSensor,
+                                    jserial, static_cast<jlong>(anchor));
+        }
+      },
+      anchorTimeMs);
+}
+
+void javaMirrorSyncSensorWindow(const char *serial, int64_t startTimeMs,
+                                int cloneTransport, const char *cloneConnectionIdentity) {
+  if (startTimeMs < 0) {
+    return;
+  }
+  invokeMirrorAuthorizedSensorSync(
+      serial, cloneTransport, cloneConnectionIdentity,
+      "Clone sensor window sync rejected while local reception is disabled",
+      "javaMirrorSyncSensorWindow exception",
+      [](JNIEnv *env, jstring jserial, int64_t start) {
+        if (jhistorySyncSensorWindow) {
+          env->CallStaticVoidMethod(JNIHistorySyncAccess, jhistorySyncSensorWindow,
+                                    jserial, static_cast<jlong>(start));
+        } else if (jhistorySyncSensor) {
+          env->CallStaticVoidMethod(JNIHistorySyncAccess, jhistorySyncSensor,
+                                    jserial, JNI_FALSE);
+        }
+      },
+      startTimeMs);
 }
 
 void javaMirrorReconcilePrimarySensor(const char *serial) {
@@ -1137,6 +1215,36 @@ bool javaReceiveCloneRecoveryCommit(const uint8_t *bytes, size_t size,
     return false;
   }
   return accepted;
+}
+
+bool javaMaySendWearCloneLane(const char *serial, long long sampleSec, int source) {
+  if (!serial || !*serial || !JNIHistorySyncAccess || !jwearCloneLaneAllowed)
+    return false;
+  JNIEnv *env = getenv();
+  if (!env)
+    return false;
+  jstring id = env->NewStringUTF(serial);
+  if (!id)
+    return false;
+  const bool allowed = env->CallStaticBooleanMethod(
+      JNIHistorySyncAccess, jwearCloneLaneAllowed, id, static_cast<jlong>(sampleSec), static_cast<jint>(source));
+  env->DeleteLocalRef(id);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return false;
+  }
+  return allowed;
+}
+
+void javaRefreshManagedPresentationLifecycle(const char *serial) {
+  if (!serial || !*serial || !JNIHistorySyncAccess || !jhistoryRefreshManagedPresentationLifecycle) return;
+  JNIEnv *env = getenv();
+  if (!env) return;
+  jstring id = env->NewStringUTF(serial);
+  if (!id) return;
+  env->CallStaticVoidMethod(JNIHistorySyncAccess, jhistoryRefreshManagedPresentationLifecycle, id);
+  env->DeleteLocalRef(id);
+  if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
 std::vector<std::string> javaMirrorCalibrationSensorIds() {

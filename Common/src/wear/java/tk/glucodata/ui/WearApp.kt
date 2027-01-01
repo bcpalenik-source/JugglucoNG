@@ -3,6 +3,7 @@ package tk.glucodata.ui
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
@@ -16,6 +17,10 @@ import tk.glucodata.ui.screens.MainScreen
 import tk.glucodata.ui.screens.RecentReadingsScreen
 import tk.glucodata.ui.screens.SensorScreen
 import tk.glucodata.ui.screens.ExchangeScreen
+import tk.glucodata.ui.screens.WearCloneSourceScreen
+import tk.glucodata.ui.screens.WearCloneAddScreen
+import tk.glucodata.ui.screens.WearClonePeerScreen
+import tk.glucodata.ui.screens.WearCloneQrScreen
 import tk.glucodata.ui.screens.SettingsScreen
 
 object WearRoutes {
@@ -29,10 +34,17 @@ object WearRoutes {
     const val READINGS = "readings"
     const val SETTINGS = "settings"
     const val EXCHANGE = "exchange"
+    const val CLONE_SOURCE = "clonesource"
+    const val CLONE_ADD = "cloneadd"
+    const val CLONE_PEER = "clonepeer"
+    const val CLONE_QR = "cloneqr"
     const val JOURNAL = "journal"
     const val JOURNAL_ENTRY = "journalentry"
     const val READING_ACTIONS = "readingactions"
 }
+
+internal fun journalEntryRoute(isInsulin: Boolean, timestampMs: Long): String =
+    "${WearRoutes.JOURNAL_ENTRY}?insulin=${if (isInsulin) 1 else 0}&reading=$timestampMs"
 
 /**
  * Tapping a reading calibrates against it, or edits the calibration it already
@@ -48,7 +60,7 @@ private fun calibrateRouteFor(point: tk.glucodata.GlucosePoint): String {
 }
 
 /**
- * With the journal enabled a reading tap offers the same two choices the phone
+ * With the journal enabled a reading tap offers the direct actions the phone
  * does; with it off it calibrates directly, against that reading's timeframe.
  */
 private fun readingTapRouteFor(point: tk.glucodata.GlucosePoint): String {
@@ -77,6 +89,16 @@ fun WearApp() {
             activity?.moveTaskToBack(true)
         }
     }
+    CompositionLocalProvider(LocalWearBackAction provides {
+        navController.popBackStack()
+        Unit
+    }) {
+        WearNavContent(navController)
+    }
+}
+
+@Composable
+private fun WearNavContent(navController: androidx.navigation.NavHostController) {
     AppScaffold {
         SwipeDismissableNavHost(
             navController = navController,
@@ -91,9 +113,7 @@ fun WearApp() {
                     onOpenJournal = { navController.navigate(WearRoutes.JOURNAL) },
                     onCalibrateReading = { point -> navController.navigate(readingTapRouteFor(point)) },
                     onAddJournalAt = { point ->
-                        navController.navigate(
-                            "${WearRoutes.JOURNAL_ENTRY}?insulin=1&reading=${point.timestamp}",
-                        )
+                        navController.navigate(readingTapRouteFor(point))
                     },
                 )
             }
@@ -144,8 +164,8 @@ fun WearApp() {
             }
             composable(WearRoutes.JOURNAL) {
                 tk.glucodata.ui.screens.JournalScreen(
-                    onAddInsulin = { navController.navigate("${WearRoutes.JOURNAL_ENTRY}?insulin=1&reading=0") },
-                    onAddCarbs = { navController.navigate("${WearRoutes.JOURNAL_ENTRY}?insulin=0&reading=0") },
+                    onAddInsulin = { navController.navigate(journalEntryRoute(true, 0L)) },
+                    onAddCarbs = { navController.navigate(journalEntryRoute(false, 0L)) },
                 )
             }
             composable(
@@ -176,8 +196,15 @@ fun WearApp() {
                 val reading = entry.arguments?.getString("reading") ?: "0"
                 tk.glucodata.ui.screens.ReadingActionChooser(
                     hasCalibration = (ts.toLongOrNull() ?: 0L) > 0L,
-                    onAddJournal = {
-                        navController.navigate("${WearRoutes.JOURNAL_ENTRY}?insulin=1&reading=$reading")
+                    onAddCarbs = {
+                        navController.navigate(journalEntryRoute(false, reading.toLongOrNull() ?: 0L)) {
+                            popUpTo(entry.destination.id) { inclusive = true }
+                        }
+                    },
+                    onAddInsulin = {
+                        navController.navigate(journalEntryRoute(true, reading.toLongOrNull() ?: 0L)) {
+                            popUpTo(entry.destination.id) { inclusive = true }
+                        }
                     },
                     onCalibrate = {
                         navController.navigate(
@@ -193,7 +220,34 @@ fun WearApp() {
                     onOpenExchange = { navController.navigate(WearRoutes.EXCHANGE) },
                 )
             }
-            composable(WearRoutes.EXCHANGE) { ExchangeScreen() }
+            composable(WearRoutes.EXCHANGE) {
+                ExchangeScreen(onOpenCloneSource = { navController.navigate(WearRoutes.CLONE_SOURCE) })
+            }
+            composable(WearRoutes.CLONE_SOURCE) {
+                WearCloneSourceScreen(
+                    onAdd = { navController.navigate(WearRoutes.CLONE_ADD) },
+                    onPeer = { id -> navController.navigate("${WearRoutes.CLONE_PEER}/$id") },
+                )
+            }
+            composable(WearRoutes.CLONE_ADD) {
+                WearCloneAddScreen(onAdded = { id ->
+                    // Nearby discovery is the normal pairing flow. QR is a fallback.
+                    navController.navigate("${WearRoutes.CLONE_PEER}/$id") {
+                        popUpTo(WearRoutes.CLONE_ADD) { inclusive = true }
+                    }
+                })
+            }
+            composable("${WearRoutes.CLONE_PEER}/{id}") { entry ->
+                val id = entry.arguments?.getString("id") ?: return@composable
+                WearClonePeerScreen(id,
+                    onQr = { navController.navigate("${WearRoutes.CLONE_QR}/$id") { launchSingleTop = true } },
+                    onRemoved = { navController.popBackStack() },
+                )
+            }
+            composable("${WearRoutes.CLONE_QR}/{id}") { entry ->
+                val id = entry.arguments?.getString("id") ?: return@composable
+                WearCloneQrScreen(id)
+            }
         }
     }
 }

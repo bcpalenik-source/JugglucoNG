@@ -11,6 +11,9 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import tk.glucodata.nums.AllData
 import tk.glucodata.nums.AllDataAccess
 import java.util.concurrent.TimeUnit
@@ -28,15 +31,30 @@ object WatchInterop {
         val directSensorMode: Int,
         val claimState: WearSensorClaimState?,
         val watchNumsMode: Int,
-        val appInstalled: Boolean,
+        val appReachable: Boolean,
         /** What the user asked for, which the watch may not have honoured yet. */
         val directRequested: Boolean = false,
-        val enterRequested: Boolean = false
+        val enterRequested: Boolean = false,
+        val directFallbackOnPhone: Boolean = false,
+        val globalDirectStatus: Int = WearDirectSet.STATUS_LEGACY,
     ) {
         /** True while the request is outstanding: asked for, not yet claimed. */
         val directPending: Boolean
-            get() = directRequested && claimState != WearSensorClaimState.CONNECTED
+            get() = if (globalDirectStatus != WearDirectSet.STATUS_LEGACY) globalDirectStatus == WearDirectSet.STATUS_WARMUP || (globalDirectStatus == WearDirectSet.STATUS_PENDING && !directFallbackOnPhone)
+                else directRequested && !directFallbackOnPhone && claimState != WearSensorClaimState.CONNECTED
     }
+
+    // A view-only, short-lived snapshot for navigation continuity. A screen
+    // using it must still read reachability before enabling transport actions.
+    internal data class WearNodesPreview(val nodes: List<WearNodeInfo>, val observedAtMs: Long) {
+        fun recent(nowMs: Long): List<WearNodeInfo>? =
+            nodes.takeIf { nowMs - observedAtMs in 0L..15_000L }
+    }
+
+    @Volatile private var wearNodesPreview: WearNodesPreview? = null
+
+    internal fun recentWearNodes(): List<WearNodeInfo>? =
+        wearNodesPreview?.recent(android.os.SystemClock.elapsedRealtime())
 
     data class GarminSnapshot(
         val sdkReady: Boolean,
@@ -56,6 +74,7 @@ object WatchInterop {
 
     @JvmStatic
     fun setWearOsEnabled(enabled: Boolean): Boolean {
+        wearNodesPreview = null
         val app = Applic.app ?: return false
         return try {
             val pm = app.packageManager
@@ -110,38 +129,74 @@ object WatchInterop {
         )
     }
 
+    internal suspend fun installedWatchBuild(nodeId: String) = getWearMessageSender()?.watchBuildInfo(nodeId)
+
+    internal suspend fun verifiedAdbPin(nodeId: String, endpoint: java.net.InetSocketAddress): String? =
+        getWearMessageSender()?.watchAdbPin(nodeId, endpoint)
+
+    internal suspend fun receipts(nodeId: String) = getWearMessageSender()?.watchReceipts(nodeId)
+
     @JvmStatic
-    fun syncWearNow(): Boolean {
-        if (getWearMessageSender() == null) return false
+    fun syncWearNow(nodeId: String): Boolean {
+        if (!isWearOsEnabled() || getWearMessageSender() == null) return false
+        WearPrefsSync.pushTo(nodeId)
+        WearToggleSync.pushTo(nodeId)
+        WearAlertConfigSync.pushTo(nodeId)
+        WearAlertSync.pushTo(nodeId)
+        GlucoseColorSync.pushTo(nodeId)
         WearSync2.serveAll()
         MessageSender.sendnetinfo()
         return true
     }
 
-    @JvmStatic
-    fun getWearNodes(): List<WearNodeInfo> {
+    internal suspend fun getWearNodes(selectedId: String?): List<WearNodeInfo> {
+        // This screen reports reachability. The sender cache can outlive a
+        // disconnect, and a missing capability does not prove an uninstall.
         val appNodes = getWearNodesWithApp()
-            .ifEmpty { getWearMessageSender()?.nodes?.toList() ?: emptyList() }
-        val appNodeIds = appNodes.mapTo(HashSet()) { it.id }
         val nodesById = LinkedHashMap<String, Node>()
         getConnectedWearNodes().forEach { node -> nodesById[node.id] = node }
         appNodes.forEach { node -> nodesById[node.id] = node }
+        val appNodeIds = reachableApps(nodesById.keys, appNodes.mapTo(HashSet()) { it.id }, selectedId, ::receipts)
 
-        return nodesById.values.map { node ->
+        val nodes = nodesById.values.map { node ->
             val id = node.id
-            val appInstalled = id in appNodeIds
+            val appReachable = id in appNodeIds
             WearNodeInfo(
                 id = id,
                 displayName = node.displayName ?: id,
                 isGalaxy = MessageSender.isGalaxy(node),
-                directSensorMode = if (appInstalled) try { Natives.directsensorwatch(id) } catch (_: Throwable) { -1 } else -1,
+                directSensorMode = if (appReachable) try { Natives.directsensorwatch(id) } catch (_: Throwable) { -1 } else -1,
                 claimState = WearSensorClaimStatus.remoteState(id),
-                watchNumsMode = if (appInstalled) try { Natives.hasWatchNums(id) } catch (_: Throwable) { -1 } else -1,
-                appInstalled = appInstalled,
+                watchNumsMode = if (appReachable) try { Natives.hasWatchNums(id) } catch (_: Throwable) { -1 } else -1,
+                appReachable = appReachable,
                 directRequested = WearRoutingRequest.directRequested(id),
-                enterRequested = WearRoutingRequest.enterRequested(id)
+                enterRequested = WearRoutingRequest.enterRequested(id),
+                directFallbackOnPhone = SensorOwnershipRuntime.directFallbackOnPhone(id),
+                globalDirectStatus = WearDirectSet.status(id),
             )
         }
+        currentCoroutineContext().ensureActive()
+        wearNodesPreview = WearNodesPreview(nodes, android.os.SystemClock.elapsedRealtime())
+        return nodes
+    }
+
+    // Play Services can take time to publish a new app's capability. Only
+    // a fresh reply from this exact node can fill the gap for this refresh.
+    internal suspend fun reachableApps(
+        connected: Set<String>,
+        advertised: Set<String>,
+        selectedId: String?,
+        request: suspend (String) -> WearReceipts.Status?,
+    ): Set<String> {
+        val id = selectedId ?: connected.singleOrNull() ?: return advertised
+        if (id !in connected || id in advertised) return advertised
+        val reply = try {
+            withTimeoutOrNull(2_000) { request(id) }
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            null
+        }
+        return if (reply == null) advertised else advertised + id
     }
 
     private fun getConnectedWearNodes(): List<Node> {
@@ -177,38 +232,17 @@ object WatchInterop {
     }
 
     @JvmStatic
-    fun applyWearNodeRouting(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean): Boolean {
-        val netInfo = try {
-            Natives.getmynetinfo(
-                nodeId,
-                true,
-                // This is only a request. Keep the phone streaming until the
-                // watch later proves local BLE ownership with watchsensor=1.
-                -1,
-                isGalaxy,
-                if (enterOnWatch) 1 else -1
-            )
-        } catch (_: Throwable) {
-            null
-        } ?: return false
-
+    @JvmOverloads
+    fun applyWearNodeRouting(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean, setupTarget: String? = null,
+                            onSetupRejected: ((String) -> Unit)? = null): Boolean {
         val sender = getWearMessageSender() ?: return false
-        return try {
-            sender.sendnetinfo(nodeId, netInfo)
-            sender.sendbluetooth(nodeId, directOnWatch)
-            WearRoutingRequest.record(nodeId, directOnWatch, enterOnWatch)
-            // Keep phone BLE alive during handoff. The watch will claim ownership
-            // in its own netinfo only after a connected driver accepts a reading;
-            // that existing protocol response then disables phone BLE. Turning
-            // direct mode off can safely resume phone BLE immediately.
-            if (!directOnWatch) {
-                val context = MainActivity.thisone ?: Applic.app ?: return false
-                Applic.setbluetooth(context, true)
-            }
-            true
-        } catch (_: Throwable) {
-            false
-        }
+        return runCatching {
+            WearRoutingRequest.applySetupAndRoute(sender, nodeId, directOnWatch, enterOnWatch, setupTarget,
+                onSetupRejected = onSetupRejected, netInfo = {
+                    // This is a request, never proof that the watch is reading.
+                    Natives.getmynetinfo(nodeId, true, -1, isGalaxy, if (enterOnWatch) 1 else -1)
+                })
+        }.getOrDefault(false)
     }
 
     /**
@@ -224,44 +258,32 @@ object WatchInterop {
     fun setAutoSensorSwitch(nodeId: String, enabled: Boolean): Boolean {
         AutoSensorSwitch.setEnabled(enabled)
         val sender = getWearMessageSender() ?: return false
-        if (enabled) {
-            val context = Applic.app ?: MainActivity.thisone ?: return false
-            val payload = ManagedSensorHandoff.createOutgoingPayload(context)
-            if (!sender.sendSensorHandoff(nodeId, payload)) {
-                // The setting stands, and the setup is sent again at the
-                // watch's next sync handshake (AutoSensorSwitch
-                // .provisionIfNeeded), but say the push did not land.
-                WearToggleSync.push()
-                return false
-            }
-            AutoSensorSwitch.recordProvisioned(nodeId, SensorIdentity.resolveMainSensor())
-        }
-        WearToggleSync.push()
-        return true
+        // A transport send of an empty setup is not provisioning. Use the
+        // same readiness/owner gates here as at subsequent sync handshakes.
+        if (enabled) AutoSensorSwitch.provisionIfNeeded(nodeId)
+        return WearToggleSync.pushAutoChange(nodeId, sender)
     }
 
     @JvmStatic
-    fun applyStandaloneSensorMode(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean): Boolean {
-        val sender = getWearMessageSender() ?: return false
-        if (directOnWatch) {
-            val context = Applic.app ?: MainActivity.thisone ?: return false
-            val payload = ManagedSensorHandoff.createOutgoingPayload(context)
-            if (!sender.sendSensorHandoff(nodeId, payload)) {
-                return false
-            }
-        }
-        return applyWearNodeRouting(nodeId, isGalaxy, directOnWatch, enterOnWatch)
+    @JvmOverloads
+    fun applyStandaloneSensorMode(nodeId: String, isGalaxy: Boolean, directOnWatch: Boolean, enterOnWatch: Boolean,
+                                  onSetupRejected: ((String) -> Unit)? = null): Boolean {
+        return applyWearNodeRouting(nodeId, isGalaxy, directOnWatch, enterOnWatch,
+            onSetupRejected = onSetupRejected)
     }
 
-    /** Revoke this sensor's watch route and reconnect it on the phone. */
+    /** Return this sensor; if it belongs to global Direct, stop the whole route. */
     @JvmStatic
     fun returnSensorToPhone(serial: String): Boolean {
         val app = Applic.app ?: return false
         return try {
             val routes = WearRoutingRequest.revokeSensor(serial)
-            routes.forEach { route -> MessageSender.sendDirectSensorStop(route.nodeId) }
-            SensorOwnershipRuntime.requestPhoneOwnership(serial)
-            Applic.setbluetooth(app, true)
+            routes.filter { it.legacyStop }.forEach { route -> MessageSender.sendDirectSensorStop(route.nodeId) }
+            val auto = AutoSensorSwitch.isEnabled()
+            if (routes.none { !it.legacyStop }) SensorOwnershipRuntime.requestPhoneOwnership(serial, preferTemporarily = auto)
+            if (!Natives.getusebluetooth() || SensorBluetooth.blueone?.bluetoothStarted != true)
+                Applic.setbluetooth(app, true)
+            if (auto) WearAutoReturn.request(serial, routes.map { it.nodeId }.toSet())
             true
         } catch (th: Throwable) {
             Log.stack("WatchInterop", "returnSensorToPhone($serial)", th)
@@ -279,9 +301,9 @@ object WatchInterop {
         return try {
             sender.toDefaults(node)
             Natives.setWearosdefaults(nodeId, isGalaxy)
-            WearRoutingRequest.clear(nodeId)
+            MessageSender.sendDirectSensorStop(nodeId)
             val context = MainActivity.thisone ?: Applic.app ?: return false
-            Applic.setbluetooth(context, true)
+            if (!Natives.getusebluetooth() || SensorBluetooth.blueone?.bluetoothStarted != true) Applic.setbluetooth(context, true)
             true
         } catch (_: Throwable) {
             false
@@ -308,6 +330,17 @@ object WatchInterop {
      * already handles.
      */
     private fun allData(): AllData? = AllDataAccess.phone()
+
+    /** Cached status of the selected Garmin device, not just the bridge toggle. */
+    internal fun connectedGarminWatchName(): String? {
+        val data = allData() ?: return null
+        return runCatching {
+            if (!data.sdkready() || !data.usewatch) return@runCatching null
+            val device = data.devices?.getOrNull(data.devused) ?: return@runCatching null
+            if (device.status != com.garmin.android.connectiq.IQDevice.IQDeviceStatus.CONNECTED) return@runCatching null
+            device.friendlyName?.takeIf { it.isNotBlank() } ?: "Garmin Connect IQ"
+        }.getOrNull()
+    }
 
     @JvmStatic
     fun getGarminSnapshot(): GarminSnapshot {

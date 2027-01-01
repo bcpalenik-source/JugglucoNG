@@ -12,9 +12,9 @@ records a deliberate choice; where the code and this guide disagree, fix one of 
 
 ## 1. Principles
 
-1. **One left edge per thought.** Text that reads as one block starts at one x. A settings
-   row's text starts 68dp from the card edge (16 padding + 40 icon tile + 12 gap); anything
-   that sits beside settings rows uses the same inset.
+1. **One left edge per thought.** Align text within each group. With 16dp padding and a
+   12dp gap, text starts 68dp from the edge in settings rows with a 40dp icon tile and
+   52dp in list rows and headings with a 24dp icon slot.
 2. **Everything on the grid.** Spacing is a multiple of 4dp. Radii come from the shape scale.
    An odd number is a bug unless a comment says why it is an optical correction.
 3. **One component per job.** If two screens need the same thing, they use the same
@@ -56,7 +56,7 @@ Corner radii come from the M3 Expressive scale: **4, 8, 12, 16, 20, 28, 32, full
 |---:|---|
 | 4 | Inner corners of grouped rows and connected buttons |
 | 12 | Settings rows and groups (`cardShape`), icon tiles, small tiles |
-| 16 | Cards inside cards, list containers |
+| 16 | Text fields, cards inside cards, list containers |
 | 20 | Status cards beside settings rows |
 | 28 | Dialogs, bottom sheets, large hero containers |
 | full | Buttons, chips, pills, circular indicators (`CircleShape`) |
@@ -158,11 +158,13 @@ Reach for these before building a surface by hand.
 | A setting that reveals more | `ExpandableSettingsCard`, `DisclosingSwitchCard` | same |
 | A feature's on/off hero | `MasterSwitchCard` | same |
 | A setting with its own inline controls (slider, button group) | Control card, composed locally; see below | `DataSmoothingSettingsScreen.kt` |
+| Text, numbers or credentials | `ExpressiveTextField`, `AccountPhoneField`, `AccountPasswordField` | `components/ExpressiveTextField.kt`, `components/AccountFields.kt` |
 | The label and value over a slider | `SliderHeader` + `SliderHeaderStyle`; `SettingsSlider` in a `SettingsControlsCard`; see Sliders | `components/SliderHeader.kt` |
 | A destructive row | `DangerItem` | same |
 | A thing the app is connected to (Clone link, meter) | `DeviceCard` + `DevicePauseButton`; see Device cards | `components/DeviceCard.kt` |
-| Group label | `SectionLabel` (24 above, 8 below) | same |
-| Leading icon of a row/card | `IconTile` | `components/IconTile.kt` |
+| Plain settings group | `SectionLabel` (24 above, 8 below) | `components/SettingsComponents.kt` |
+| Category or status with a meaningful symbol | `IconSectionHeader`, see [Section headings](#section-headings) | `components/SettingsComponents.kt` |
+| Leading tile of a settings row or card | `IconTile` | `components/IconTile.kt` |
 | A sensor family, shown as itself | `SensorArtTile` in a list, `SensorWizardHero` at the top of every wizard's main step; see Sensor art and wizard heroes | `components/SensorArt.kt`, `components/SensorHeroDrawings.kt`, `components/SensorArtTile.kt` |
 | 2–5 exclusive choices | `ConnectedButtonGroup` (material3 `ToggleButton`s, connected shapes) | `util/ConnectedButtonGroup.kt` |
 | Two buttons as one control | `ConnectedButtonShapes` | `components/ConnectedButtonShapes.kt` |
@@ -182,6 +184,24 @@ Waiting: `LoadingIndicator` for a few seconds with nothing to count (a network c
 loading). Work that can run longer or knows its progress keeps a progress indicator. A spinner
 inside a button stays a small `CircularProgressIndicator`; the loading indicator's shapes don't
 read at 18dp.
+
+### Section headings
+
+Use `SectionLabel` for ordinary settings groups. When a symbol helps distinguish peer
+groups, use Glucy's [`IconSectionHeader`](../Common/src/mobile/java/tk/glucodata/ui/components/SettingsComponents.kt)
+throughout that set. Alerts uses trend arrows for High and Low. System check pairs each
+status with a word such as Critical or Ready so the result is clear without colour.
+
+- Place the heading on the page background above the group. Only the rows belong in
+  the segmented stack, with 2dp between them.
+- The component owns the 20dp symbol in a 24dp slot, the `titleMedium` label, 8dp
+  vertical padding and heading semantics. Keep the heading non-interactive. Pass
+  `searchAnchor` when settings search targets the group.
+- Use the default primary colour for categories and a readable semantic colour for
+  statuses. In System check, the heading, row icons and containers carry status.
+  Reserve `bodyLargeEmphasized` and `onErrorContainer` for Critical row titles.
+  All other rows use the regular Material 3 `SegmentedListItem` title and `onSurface`.
+  Check text contrast against the actual container in both cases.
 
 ### Pushed screens
 
@@ -322,6 +342,11 @@ settings row with a sheet behind it:
   Group related rows with `CardPosition` and a 2dp gap.
 - **Card** — status: where things stand, and the thing to do about it. Title first, actions
   at the bottom. A card holding one line of text is a row in costume; use a caption.
+- **Status banner** — System check and App updates share `StatusBanner`. Keep the title and
+  explanation on one leading edge, with the illustration behind them. Put progress below
+  the explanation. Use one primary action when the user can act, with a quieter text action
+  for alternatives. Let the buttons stack to keep the full labels readable. Show a close
+  button only when the prompt can be dismissed independently of the task.
 - **Control card** — one setting whose control doesn't fit a row's trailing slot: a slider,
   a `ConnectedButtonGroup`, or a switch that reveals one. Not the same as a
   `SettingsSwitchItem` (one setting, one trailing switch) or a `MasterSwitchCard` (the whole
@@ -349,6 +374,56 @@ settings row with a sheet behind it:
     multi-select group).
 - **Dialog** — a decision that blocks: confirmation, short text entry, 2–4 exclusive options.
 - **Bottom sheet** — a task with its own content, or one that needs the screen behind it.
+
+### Text fields and input
+
+Follow the June 2026 [Expressive specifications](https://m3.material.io/components/text-fields/specs),
+[field guidelines](https://m3.material.io/components/text-fields/guidelines) and
+[accessibility guidance](https://m3.material.io/components/text-fields/accessibility).
+
+- Use `ExpressiveTextField` for phone forms, setup, dialogs and sheets. The filled default
+  uses `surfaceContainer`, 16dp corners, a 56dp minimum height, 16dp horizontal insets
+  and no bottom indicator. The label moves above the value **inside** the container.
+  Keep the caret primary, text `onSurface` and labels `onSurfaceVariant`. Preserve the
+  Material focus, selection, hover, error and disabled states. When the parent has the
+  same tone, change the backing surface or use an outlined form throughout.
+- Leave 20dp between independent fields. Keep related fields on the same leading edge.
+  Use the available column on compact screens and constrain the form on wide screens.
+  `AdaptiveFieldRow` stacks short numeric fields when labels, values and units need the
+  width. Reserve connected corners for two or three closely related answers with short
+  supporting text. Each error still belongs to its own field.
+- Give each field a short, translated label. Keep it visible when populated. A nearby
+  persistent caption may label a compact value if accessibility exposes the same name.
+  Put examples in placeholders or supporting text. Move instructions and optionality out
+  of long labels before they wrap. Never ellipsize a label, unit or correction.
+- Use `GlucoseFieldLabel` for glucose inputs in the app's selected unit. Show the
+  quantity or threshold name alone. Keep the unit in accessibility descriptions
+  and omit it from the visible trigger choices and their summaries. Show units
+  explicitly in unit selectors, mixed-unit contexts and exported values.
+- Put other units and fixed prefixes outside the editable value. Keep the existing parser,
+  decimal separator handling, selection and IME actions. Use one line for short answers
+  and let notes and templates grow. State-based phone formatting and selection-aware
+  template editing use Material `TextField` with `ExpressiveFieldDefaults` directly.
+- Keep pickers distinct from text fields. Use a single tappable row with the current
+  choice and a trailing chevron. Clip the press indication to the row shape.
+- Replace help with a specific correction at the same location. Set `isError` and use
+  the error icon unless the slot already has a necessary action. Allow help to wrap.
+  `characterLimit` displays the existing limit. Filtering and validation stay with the
+  owner. Use `readOnly` for selectable fixed values and `enabled = false` for unavailable
+  controls, including their actions.
+- Clear is appropriate for a reversible draft. Opt in with `clearable` only if an empty
+  edit is safe. Keep password visibility and scan actions available in their own slots.
+  Use a translated description and at least 48dp per target. Never announce a secret
+  through a label or error message.
+- Keep search, secure PIN pads, time entry and value steppers specialised. A
+  `BasicTextField` needs an accessible label, a visible caret and a full-size edit target.
+  On Wear, keep one short input per step and use Wear colours and type. For existing
+  Android Views use the themed `EditText` and link the caption with `android:labelFor`
+  or `util.labelInput`. Keep compact Wear insets.
+- Verify empty, focused, populated, erroneous, disabled and read-only states in light
+  and dark themes. Check narrow widths, large fonts, RTL, keyboard navigation, selection
+  and assistive labels. Exercise both glucose units where relevant. The
+  `ExpressiveTextFieldTests` renders are in `Common/build/outputs/layout-regressions/`.
 
 ### Sliders
 

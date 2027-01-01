@@ -319,11 +319,7 @@ public class Applic extends Application implements androidx.work.Configuration.P
         }
     }
 
-    static final String[] foregroundscanpermissions = ((Build.VERSION.SDK_INT >= 31)
-            ? (new String[] { Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE,
-                    Manifest.permission.BLUETOOTH_CONNECT })
-            : new String[] { Manifest.permission.ACCESS_COARSE_LOCATION,
-                    Manifest.permission.ACCESS_FINE_LOCATION });
+    static final String[] foregroundscanpermissions = BluetoothScanPermissions.foreground();
 
     static final String[] scanpermissions = ((Build.VERSION.SDK_INT >= 31)
             ? foregroundscanpermissions
@@ -948,6 +944,13 @@ public class Applic extends Application implements androidx.work.Configuration.P
             // settings screen exists, so restore user-selected endpoints as
             // soon as the native library and persisted backup hosts are ready.
             CloneIceNetworkConfigStore.initialize(this);
+            // The unreleased single-lane revision protocol is gone. Retire only
+            // its old test assignments before Wear discovery or BLE restoration;
+            // real release and acknowledged modern routes remain untouched.
+            final var retiredTestRoutes = WearRoutingRequest.retireIntermediateRoutes();
+            if (!retiredTestRoutes.isEmpty()) Natives.setusebluetooth(true);
+            if (WearSensorClaim.retireIntermediateRoute() && !AutoSensorSwitch.isEnabled())
+                Natives.setusebluetooth(false);
             // Native backup hosts are restored before the Java Wear transport.
             // Honour the persisted companion switch immediately, otherwise a
             // disabled Wear host reconnects during every process start.
@@ -1064,6 +1067,7 @@ public class Applic extends Application implements androidx.work.Configuration.P
             }
             VariantBootstrapAccess.create().start(this);
             SensorOwnershipRuntime.start();
+            retiredTestRoutes.forEach(serial -> SensorOwnershipRuntime.requestPhoneOwnership(serial, true));
             if (!isWearable) {
                 // Widgets keep their last picture across a process death, but the expiry
                 // alarm does not survive it. Redraw them from the saved reading: a fresh
@@ -1132,6 +1136,7 @@ public class Applic extends Application implements androidx.work.Configuration.P
         updateWearMessageReceiverComponent();
         if (DiskSpace.check(this)) {
             initproc();
+            GluciferSender.ensureRunning(this);
         } else {
             android.util.Log.e(LOG_ID, "Stop program");
             stopprogram = 1;
@@ -1331,6 +1336,7 @@ public class Applic extends Application implements androidx.work.Configuration.P
 
     @Keep
     static boolean updateDevices() { // Rename to reset
+        SensorIdentity.invalidateCaches();
         final boolean useBluetooth = Natives.getusebluetooth();
         boolean ok = false;
 
@@ -1565,20 +1571,7 @@ public class Applic extends Application implements androidx.work.Configuration.P
 
     @Keep
     static boolean switchbluetooth(String name, byte[] netinfo, boolean watchBluetooth) {
-        if (!isWearable) {
-            if (netinfo != null) {
-                var sender = tk.glucodata.MessageSender.getMessageSender();
-                if (sender != null) {
-                    sender.sendnetinfo(name, netinfo);
-                    sender.sendbluetooth(name, watchBluetooth);
-                    var main = MainActivity.thisone;
-                    boolean here = !watchBluetooth;
-                    Applic.setbluetooth(main == null ? Applic.app : main, here);
-                    return true;
-                }
-            }
-        }
-        return false;
+        return WearRoutingRequest.applyNativeLegacyRouting(name, netinfo, watchBluetooth);
     }
 
 
