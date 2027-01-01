@@ -99,7 +99,8 @@ class InstaraBleManager(
         Applic.app?.let { InstaraPersistence.getSensorStartMs(it) } ?: 0L
 
     override fun matchesManagedSensorId(sensorId: String?): Boolean =
-        sensorId?.trim()?.equals(SerialNumber, ignoreCase = true) == true
+        sensorId?.trim()?.equals(SerialNumber, ignoreCase = true) == true ||
+            InstaraPersistence.isNativeShortForm(sensorId, SerialNumber)
 
     override fun getService(): UUID? = InstaraProtocol.SERVICE_UUID
 

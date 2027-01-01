@@ -24,7 +24,7 @@ object InstaraRegistry {
             runCatching { Natives.finishSensorById(previous) }
                 .onFailure { Log.stack(TAG, "addSensor(finishSensorById)", it) }
         }
-        InstaraPersistence.setSerialNumber(context, sensorId)
+        InstaraPersistence.setAuthCode(context, sn.trim())
         if (activationMs != null) InstaraPersistence.setSensorStartMs(context, activationMs)
 
         retireOtherDrivers(sensorId)

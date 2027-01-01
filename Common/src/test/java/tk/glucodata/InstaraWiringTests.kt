@@ -38,10 +38,17 @@ class InstaraWiringTests {
     @Test
     fun adapterDoesNotClaimBareEightCharacterIds() {
         // Any 8-character alphanumeric id matches the Instara code shape; only
-        // the public INSTARA- id (or the stored sensor's own code) is ours.
+        // the public INSTA- id (or the stored sensor's own code) is ours.
         assertNull(InstaraIdentityAdapter.resolveCanonicalSensorId("finished"))
         val publicId = InstaraPersistence.canonicalSensorId("AB12cd34")
         assertEquals(publicId, InstaraIdentityAdapter.resolveCanonicalSensorId(publicId.lowercase()))
+        // The shortened native name alone, with no stored sensor behind it,
+        // is not claimed either.
+        assertNull(
+            InstaraIdentityAdapter.resolveCanonicalSensorId(
+                InstaraPersistence.nativeShortForm(publicId),
+            ),
+        )
     }
 
     @Test

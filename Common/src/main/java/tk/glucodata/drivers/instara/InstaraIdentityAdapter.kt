@@ -13,16 +13,25 @@ object InstaraIdentityAdapter : ManagedSensorIdentityAdapter {
     private fun owned(sensorId: String?): Boolean {
         val normalized = sensorId?.trim().takeIf { !it.isNullOrEmpty() } ?: return false
         val stored = Applic.app?.let { InstaraPersistence.getSensorId(it) }.orEmpty()
-        return stored.equals(normalized, ignoreCase = true)
+        // Native also hands back the shortened roster name; unclaimed, it
+        // would be built into a generic callback of its own.
+        return stored.equals(normalized, ignoreCase = true) ||
+            InstaraPersistence.isNativeShortForm(normalized, stored)
     }
 
     override fun matchesCallbackId(callbackId: String?, sensorId: String): Boolean =
-        callbackId?.trim()?.equals(sensorId.trim(), ignoreCase = true) == true
+        callbackId?.trim()?.equals(sensorId.trim(), ignoreCase = true) == true ||
+            InstaraPersistence.isNativeShortForm(callbackId, sensorId) ||
+            InstaraPersistence.isNativeShortForm(sensorId, callbackId)
 
     override fun resolveCanonicalSensorId(sensorId: String?): String? =
         sensorId?.trim()?.let { id ->
             when {
                 InstaraPersistence.isPublicSensorId(id) -> id.uppercase()
+                // Only the stored sensor's own shortened native name resolves;
+                // the bare shape alone is not evidence of an Instara sensor.
+                owned(id) -> Applic.app?.let { InstaraPersistence.getSensorId(it) }
+                    ?.takeIf { it.isNotBlank() }
                 // A bare 8-character string is not evidence of an Instara sensor:
                 // other sensors' ids can have that shape, and claiming one would
                 // rename it to a digest nothing else recognises. Only the stored
@@ -35,7 +44,7 @@ object InstaraIdentityAdapter : ManagedSensorIdentityAdapter {
 
     private fun isStoredCode(id: String): Boolean {
         if (!InstaraPersistence.isValidSn(id)) return false
-        val stored = Applic.app?.let { InstaraPersistence.getSerialNumber(it) }.orEmpty()
+        val stored = Applic.app?.let { InstaraPersistence.getAuthCode(it) }.orEmpty()
         return stored.isNotBlank() && stored.equals(id, ignoreCase = true)
     }
 
@@ -52,7 +61,11 @@ object InstaraIdentityAdapter : ManagedSensorIdentityAdapter {
         dataptr: Long,
     ): SuperGattCallback? {
         if (!owned(sensorId)) return null
-        return InstaraBleManager(sensorId, 0L, InstaraPersistence.getSerialNumber(context)).also {
+        // The callback always carries the full public id, even when it was
+        // asked for by the shortened native name.
+        val publicId = InstaraPersistence.getSensorId(context)
+        if (publicId.isBlank()) return null
+        return InstaraBleManager(publicId, 0L, InstaraPersistence.getAuthCode(context)).also {
             it.mActiveDeviceAddress = InstaraPersistence.getLastBtAddress(context)
                 .takeIf { address -> address.isNotBlank() }
         }
@@ -60,7 +73,10 @@ object InstaraIdentityAdapter : ManagedSensorIdentityAdapter {
 
     override fun removePersistedSensor(context: Context, sensorId: String?) {
         val stored = InstaraPersistence.getSensorId(context)
-        if (stored.isNotBlank() && stored.equals(sensorId?.trim(), ignoreCase = true)) {
+        if (stored.isNotBlank() &&
+            (stored.equals(sensorId?.trim(), ignoreCase = true) ||
+                InstaraPersistence.isNativeShortForm(sensorId, stored))
+        ) {
             InstaraPersistence.clear(context)
         }
     }
