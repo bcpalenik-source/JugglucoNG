@@ -3985,4 +3985,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_clear_title">Очистить дневник Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Синхронизация дневника остановится, а записи в Home Assistant будут удалены после следующего успешного подключения. Записи в Glucy сохранятся.</string>
     <string name="glucifer_journal_clear_action">Очистить и остановить синхронизацию</string>
+    <string name="instara_sensor_desc">Введите 8-символьный код, напечатанный на датчике</string>
+    <string name="instara_sn_hint">Код датчика</string>
+    <string name="instara_sn_invalid">Введите 8-символьный код, напечатанный на датчике</string>
+    <string name="instara_activation_time">Время активации датчика (необязательно)</string>
+    <string name="instara_connecting">Ожидание датчика</string>
+    <string name="instara_saved">Датчик сохранён — Glucy продолжит попытки подключения</string>
 </resources>
