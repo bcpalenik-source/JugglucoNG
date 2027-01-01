@@ -4016,4 +4016,10 @@
     <string name="glucifer_journal_clear_title">清空 Home Assistant 日志？</string>
     <string name="glucifer_journal_clear_body">停止同步日志，并在下次成功连接后清空 Home Assistant 中的日志记录。Glucy 中的记录将保留。</string>
     <string name="glucifer_journal_clear_action">清空并停止同步</string>
+    <string name="instara_sensor_desc">输入传感器上印刷的8位代码</string>
+    <string name="instara_sn_hint">传感器代码</string>
+    <string name="instara_sn_invalid">输入传感器上印刷的8位代码</string>
+    <string name="instara_activation_time">传感器激活时间（可选）</string>
+    <string name="instara_connecting">正在等待传感器</string>
+    <string name="instara_saved">传感器已保存 — Glucy 将继续尝试连接</string>
 </resources>
