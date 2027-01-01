@@ -70,6 +70,36 @@ class InstaraTransportTests {
     }
 
     @Test
+    fun authenticationGetsItsOwnDeadlineAfterNotificationsGoLive() {
+        // One 30 s deadline armed at connect let slow discovery/subscribe eat the
+        // whole budget, disconnecting before handshake + SN authentication finished.
+        val descriptor = source.substringAfter("override fun onDescriptorWrite")
+            .substringBefore("override fun onCharacteristicWrite")
+        assertTrue(
+            "auth phase must re-arm the deadline once notifications are live",
+            descriptor.contains("armSetupDeadline(AUTH_TIMEOUT_MS)"),
+        )
+        assertTrue(source.contains("AUTH_TIMEOUT_MS = 60_000L"))
+        val connected = source.substringAfter("BluetoothProfile.STATE_CONNECTED ->")
+            .substringBefore("BluetoothProfile.STATE_DISCONNECTED ->")
+        assertTrue(connected.contains("armSetupDeadline(SETUP_TIMEOUT_MS)"))
+    }
+
+    @Test
+    fun completedAuthenticationIsNotDisconnectedByTheDeadline() {
+        // SnAuth arrives on the binder thread; the session marks itself authorized
+        // later on the handler thread. The deadline must honour the received auth.
+        val changed = source.substringAfter("override fun onCharacteristicChanged")
+            .substringBefore("private fun execute(")
+        val received = changed.indexOf("authReceived = true")
+        val cleared = changed.indexOf("handler.removeCallbacks(setupDeadlineRunnable)")
+        assertTrue("auth flag must be set before the deadline is cleared", received in 0 until cleared)
+        val deadline = source.substringAfter("private val setupDeadlineRunnable")
+            .substringBefore("private val reconnectRunnable")
+        assertTrue(deadline.contains("!authReceived"))
+    }
+
+    @Test
     fun stateChangeRejectsRetiredGattBeforeDelegating() {
         assertTrue(source.contains("acceptConnectionAttemptCallback(gatt, newState)"))
     }

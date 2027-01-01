@@ -37,7 +37,12 @@ class InstaraBleManager(
         private const val KEEPALIVE_IDLE_MS = 20_000L
         private const val MAX_FAILED_ATTEMPTS = 5
         private const val CONNECT_ATTEMPT_TIMEOUT_MS = 30_000L
+        // Discovery + notification subscribe, counted from STATE_CONNECTED.
         private const val SETUP_TIMEOUT_MS = 30_000L
+        // Handshake + SN authentication, counted from notifications being live.
+        // Arming one 30 s deadline at connect let slow discovery eat the whole
+        // budget and disconnect the link before authentication could finish.
+        private const val AUTH_TIMEOUT_MS = 60_000L
     }
 
     override var viewMode: Int = 0
@@ -60,11 +65,15 @@ class InstaraBleManager(
     private var lastNotifyAt = 0L
     private var failedAttempts = 0
     private var historyMirrorOpen = false
+    // Set on the binder thread the moment the sensor accepts the SN, before the
+    // session processes it on the handler thread; the deadline runnable must not
+    // disconnect a link whose authentication has already completed.
+    @Volatile private var authReceived = false
     private var pendingLiveMirror: InstaraReading? = null
     private val setupDeadlineRunnable = Runnable {
         // Discovery, notification setup or authentication never finished: end the
         // stalled setup instead of treating later connects as duplicates forever.
-        if (!stop && mBluetoothGatt != null && session?.isAuthorized != true) {
+        if (!stop && mBluetoothGatt != null && !authReceived && session?.isAuthorized != true) {
             Log.e(TAG, "Instara setup did not finish before deadline")
             mBluetoothGatt?.let { runCatching { it.disconnect() } }
         }
@@ -162,8 +171,8 @@ class InstaraBleManager(
                 handler.removeCallbacks(reconnectRunnable)
                 handler.removeCallbacks(keepaliveRunnable)
                 handler.postDelayed(keepaliveRunnable, KEEPALIVE_INTERVAL_MS)
-                handler.removeCallbacks(setupDeadlineRunnable)
-                handler.postDelayed(setupDeadlineRunnable, SETUP_TIMEOUT_MS)
+                authReceived = false
+                armSetupDeadline(SETUP_TIMEOUT_MS)
                 handler.postDelayed({
                     if (!stop && mBluetoothGatt === gatt) {
                         if (!gatt.discoverServices()) {
@@ -240,7 +249,14 @@ class InstaraBleManager(
             val startMs = ctx?.let { InstaraPersistence.getSensorStartMs(it) } ?: 0L
             val intervalMs = 5L * 60L * 1000L
             val cursor = ctx?.let { InstaraPersistence.getLastSequenceId(it, SerialNumber) } ?: 0
+            val firstSession = session == null
             session = InstaraSession(authCode, startMs, intervalMs, cursor).also { it.onConnected() }
+            if (firstSession) {
+                // Notifications are live only now; give handshake + authentication
+                // their own bounded window instead of whatever discovery left over.
+                authReceived = false
+                armSetupDeadline(AUTH_TIMEOUT_MS)
+            }
             connectionStatus = "Waiting for sensor"
             UiRefreshBus.requestStatusRefresh()
         }
@@ -276,6 +292,7 @@ class InstaraBleManager(
         lastNotifyAt = android.os.SystemClock.elapsedRealtime()
         val packet = InstaraProtocol.parse(data)
         if (packet is InstaraProtocol.Packet.SnAuth && packet.ok) {
+            authReceived = true
             failedAttempts = 0
             handler.removeCallbacks(setupDeadlineRunnable)
         }
@@ -467,7 +484,13 @@ class InstaraBleManager(
         resetTransport()
     }
 
+    private fun armSetupDeadline(timeoutMs: Long) {
+        handler.removeCallbacks(setupDeadlineRunnable)
+        handler.postDelayed(setupDeadlineRunnable, timeoutMs)
+    }
+
     private fun resetTransport() {
+        authReceived = false
         handler.removeCallbacksAndMessages(null)
         synchronized(txLock) {
             session = null
