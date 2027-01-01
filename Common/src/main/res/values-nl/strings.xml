@@ -3896,4 +3896,10 @@ Als je op OK drukt, wordt er een verbinding gemaakt op deze telefoon en wordt er
     <string name="glucifer_journal_clear_title">Home Assistant-dagboek wissen?</string>
     <string name="glucifer_journal_clear_body">Stopt de dagboeksynchronisatie en wist de vermeldingen in Home Assistant na de volgende geslaagde verbinding. De vermeldingen in Glucy blijven bewaard.</string>
     <string name="glucifer_journal_clear_action">Wissen en synchronisatie stoppen</string>
+    <string name="instara_sensor_desc">Voer de 8-tekens code in die op de sensor staat</string>
+    <string name="instara_sn_hint">Sensorcode</string>
+    <string name="instara_sn_invalid">Voer de 8-tekens code in die op de sensor staat</string>
+    <string name="instara_activation_time">Activatietijd sensor (optioneel)</string>
+    <string name="instara_connecting">Wachten op sensor</string>
+    <string name="instara_saved">Sensor opgeslagen — Glucy blijft proberen te verbinden</string>
 </resources>
