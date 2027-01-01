@@ -3854,4 +3854,10 @@ Pressing OK will generate a connection on this phone and display a QR code that 
     <string name="glucifer_journal_clear_title">Rensa Home Assistant-dagboken?</string>
     <string name="glucifer_journal_clear_body">Stoppar dagbokssynkroniseringen och raderar posterna i Home Assistant efter nästa lyckade anslutning. Posterna i Glucy finns kvar.</string>
     <string name="glucifer_journal_clear_action">Rensa och stoppa synkronisering</string>
+    <string name="instara_sensor_desc">Ange den 8-teckens kod som skrivs ut på sensorn</string>
+    <string name="instara_sn_hint">Sensorkod</string>
+    <string name="instara_sn_invalid">Ange den 8-teckens kod som skrivs ut på sensorn</string>
+    <string name="instara_activation_time">Sensorns aktiveringstid (valfritt)</string>
+    <string name="instara_connecting">Väntar på sensorn</string>
+    <string name="instara_saved">Sensorn sparad — Glucy fortsätter att försöka ansluta</string>
 </resources>
