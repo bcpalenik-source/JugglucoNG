@@ -12,7 +12,7 @@ object InstaraIdentityAdapter : ManagedSensorIdentityAdapter {
 
     private fun owned(sensorId: String?): Boolean {
         val normalized = sensorId?.trim().takeIf { !it.isNullOrEmpty() } ?: return false
-        val stored = Applic.app?.let { InstaraPersistence.getSerialNumber(it) }.orEmpty()
+        val stored = Applic.app?.let { InstaraPersistence.getSensorId(it) }.orEmpty()
         return stored.equals(normalized, ignoreCase = true)
     }
 
@@ -20,12 +20,18 @@ object InstaraIdentityAdapter : ManagedSensorIdentityAdapter {
         callbackId?.trim()?.equals(sensorId.trim(), ignoreCase = true) == true
 
     override fun resolveCanonicalSensorId(sensorId: String?): String? =
-        sensorId?.trim()?.takeIf { InstaraPersistence.isValidSn(it) }
+        sensorId?.trim()?.let { id ->
+            when {
+                InstaraPersistence.isPublicSensorId(id) -> id.uppercase()
+                InstaraPersistence.isValidSn(id) -> InstaraPersistence.canonicalSensorId(id)
+                else -> null
+            }
+        }
 
     override fun hasPersistedManagedRecord(sensorId: String?): Boolean = owned(sensorId)
 
     override fun persistedSensorIds(context: Context): List<String> =
-        InstaraPersistence.getSerialNumber(context).let { if (it.isBlank()) emptyList() else listOf(it) }
+        InstaraPersistence.getSensorId(context).let { if (it.isBlank()) emptyList() else listOf(it) }
 
     override fun resolveCallbackDataptr(sensorId: String?): Long? = if (owned(sensorId)) 0L else null
 
@@ -35,14 +41,14 @@ object InstaraIdentityAdapter : ManagedSensorIdentityAdapter {
         dataptr: Long,
     ): SuperGattCallback? {
         if (!owned(sensorId)) return null
-        return InstaraBleManager(sensorId, 0L).also {
+        return InstaraBleManager(sensorId, 0L, InstaraPersistence.getSerialNumber(context)).also {
             it.mActiveDeviceAddress = InstaraPersistence.getLastBtAddress(context)
                 .takeIf { address -> address.isNotBlank() }
         }
     }
 
     override fun removePersistedSensor(context: Context, sensorId: String?) {
-        val stored = InstaraPersistence.getSerialNumber(context)
+        val stored = InstaraPersistence.getSensorId(context)
         if (stored.isNotBlank() && stored.equals(sensorId?.trim(), ignoreCase = true)) {
             InstaraPersistence.clear(context)
         }

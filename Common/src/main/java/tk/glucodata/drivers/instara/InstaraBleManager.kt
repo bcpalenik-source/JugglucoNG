@@ -23,6 +23,9 @@ import tk.glucodata.drivers.VirtualGlucoseSensorBridge
 class InstaraBleManager(
     serial: String,
     dataptr: Long,
+    // Authentication code, kept apart from the public SerialNumber that shared
+    // code logs and exports. Only the session handshake ever sees it.
+    private val authCode: String = "",
 ) : SuperGattCallback(serial, dataptr, SENSOR_GEN), InstaraDriver, InstaraPublishSink {
 
     companion object {
@@ -34,6 +37,7 @@ class InstaraBleManager(
         private const val KEEPALIVE_IDLE_MS = 20_000L
         private const val MAX_FAILED_ATTEMPTS = 5
         private const val CONNECT_ATTEMPT_TIMEOUT_MS = 30_000L
+        private const val SETUP_TIMEOUT_MS = 30_000L
     }
 
     override var viewMode: Int = 0
@@ -55,6 +59,16 @@ class InstaraBleManager(
     private var paused = false
     private var lastNotifyAt = 0L
     private var failedAttempts = 0
+    private var historyMirrorOpen = false
+    private var pendingLiveMirror: InstaraReading? = null
+    private val setupDeadlineRunnable = Runnable {
+        // Discovery, notification setup or authentication never finished: end the
+        // stalled setup instead of treating later connects as duplicates forever.
+        if (!stop && mBluetoothGatt != null && session?.isAuthorized != true) {
+            Log.e(TAG, "Instara setup did not finish before deadline")
+            mBluetoothGatt?.let { runCatching { it.disconnect() } }
+        }
+    }
     private val reconnectRunnable = Runnable {
         if (!stop && !paused && !deviceRejected && !authRejected &&
             failedAttempts < MAX_FAILED_ATTEMPTS && mBluetoothGatt == null
@@ -101,7 +115,9 @@ class InstaraBleManager(
 
     @Synchronized
     override fun connectDevice(delayMillis: Long): Boolean {
-        if (stop) return false
+        if (stop || authRejected || deviceRejected || failedAttempts >= MAX_FAILED_ATTEMPTS) {
+            return false
+        }
         if (mBluetoothGatt != null) {
             Log.d(TAG, "Skipping duplicate connect")
             return true
@@ -112,6 +128,11 @@ class InstaraBleManager(
 
     /** A connect that never delivers a callback would otherwise leave the link dead forever. */
     override fun connectionAttemptTimeoutMillis(): Long = CONNECT_ATTEMPT_TIMEOUT_MS
+
+    override fun onConnectionAttemptTimeout() {
+        failedAttempts++
+        if (failedAttempts >= MAX_FAILED_ATTEMPTS) deviceRejected = true
+    }
 
     override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
         noteFirstGattCallback("onConnectionStateChange", gatt)
@@ -140,6 +161,8 @@ class InstaraBleManager(
                 handler.removeCallbacks(reconnectRunnable)
                 handler.removeCallbacks(keepaliveRunnable)
                 handler.postDelayed(keepaliveRunnable, KEEPALIVE_INTERVAL_MS)
+                handler.removeCallbacks(setupDeadlineRunnable)
+                handler.postDelayed(setupDeadlineRunnable, SETUP_TIMEOUT_MS)
                 handler.postDelayed({
                     if (!stop && mBluetoothGatt === gatt) {
                         if (!gatt.discoverServices()) {
@@ -216,7 +239,7 @@ class InstaraBleManager(
             val startMs = ctx?.let { InstaraPersistence.getSensorStartMs(it) } ?: 0L
             val intervalMs = 5L * 60L * 1000L
             val cursor = ctx?.let { InstaraPersistence.getLastSequenceId(it, SerialNumber) } ?: 0
-            session = InstaraSession(SerialNumber, startMs, intervalMs, cursor).also { it.onConnected() }
+            session = InstaraSession(authCode, startMs, intervalMs, cursor).also { it.onConnected() }
             connectionStatus = "Waiting for sensor"
             UiRefreshBus.requestStatusRefresh()
         }
@@ -251,7 +274,10 @@ class InstaraBleManager(
         val data = characteristic.value ?: return
         lastNotifyAt = android.os.SystemClock.elapsedRealtime()
         val packet = InstaraProtocol.parse(data)
-        if (packet is InstaraProtocol.Packet.SnAuth && packet.ok) failedAttempts = 0
+        if (packet is InstaraProtocol.Packet.SnAuth && packet.ok) {
+            failedAttempts = 0
+            handler.removeCallbacks(setupDeadlineRunnable)
+        }
         if (packet == null) {
             Log.d(TAG, "Dropping malformed notification (${data.size} bytes)")
             return
@@ -287,7 +313,16 @@ class InstaraBleManager(
                     if (action.text == "SN rejected") authRejected = true
                     UiRefreshBus.requestStatusRefresh()
                 }
-                InstaraSession.Action.HistoryComplete -> Log.i(TAG, "History download complete")
+                InstaraSession.Action.HistoryComplete -> {
+                    Log.i(TAG, "History download complete")
+                    synchronized(readingLock) {
+                        historyMirrorOpen = true
+                        pendingLiveMirror?.let { pending ->
+                            pendingLiveMirror = null
+                            mirror(listOf(pending))
+                        }
+                    }
+                }
             }
         }
     }
@@ -333,7 +368,15 @@ class InstaraBleManager(
             if (stop) return
             markLocalReadingAccepted(timeMs)
             HistorySyncAccess.storeCurrentReadingAsync(timeMs, mgdl, 0f, 0f, SerialNumber)
-            mirror(listOf(reading))
+            // The native mirror window is fixed by its first write and never moves
+            // backwards. Mirroring a live point before the history download would
+            // leave the imported history outside it, so hold the mirror write
+            // (alerts below still fire) until history has opened the window.
+            if (historyMirrorOpen) {
+                mirror(listOf(reading))
+            } else {
+                pendingLiveMirror = reading
+            }
             SuperGattCallback.processExternalCurrentReading(
                 SerialNumber,
                 LiveReadingLanes.stock(
@@ -366,6 +409,11 @@ class InstaraBleManager(
                 Log.d(TAG, "Watch history: no Room bridge, relying on the native mirror")
             }
             val mirrored = mirror(readings)
+            historyMirrorOpen = true
+            pendingLiveMirror?.let { pending ->
+                pendingLiveMirror = null
+                mirror(listOf(pending))
+            }
             // On the phone Room is the only history record: a mirror-only success must not move
             // the cursor past rows Room rejected, or the next session skips them.
             committed = stored || (Applic.isWearable && mirrored > 0)
@@ -427,6 +475,16 @@ class InstaraBleManager(
             txInFlight = false
         }
         lastNotifyAt = 0L
+    }
+
+    override fun close() {
+        // Normal teardown (free/discard) retires this callback; without quitting
+        // the worker every collection restart leaks another InstaraBle thread.
+        // Temporary transport resets go through closeGattTransport and keep it.
+        stop = true
+        resetTransport()
+        super.close()
+        thread.quit()
     }
 
     override fun terminateManagedSensor(wipeData: Boolean) {

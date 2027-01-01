@@ -15,7 +15,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,12 +44,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import tk.glucodata.Log
 import tk.glucodata.R
 import tk.glucodata.drivers.instara.InstaraPersistence
 import tk.glucodata.drivers.instara.InstaraRegistry
 import tk.glucodata.ui.components.AppScaffold
+import tk.glucodata.ui.components.ExpressiveTextField
 import tk.glucodata.ui.components.AppTopBar
 import tk.glucodata.ui.components.SensorType
 import tk.glucodata.ui.components.SensorWizardHero
@@ -81,9 +91,11 @@ fun InstaraSetupWizard(
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf(Step.ENTRY) }
     var snInput by remember { mutableStateOf("") }
-    var activationInput by remember {
-        mutableStateOf(SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date()))
-    }
+    // Null means the activation time is unknown; the session then derives
+    // history timestamps from the first realtime anchor.
+    var activationMs by remember { mutableStateOf<Long?>(System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var pendingSn by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var attempt by remember { mutableStateOf(0) }
@@ -96,10 +108,7 @@ fun InstaraSetupWizard(
         val nowMs = System.currentTimeMillis()
         // An unparseable or blank field means the activation time is unknown (0), not "now":
         // the session then derives history timestamps from the first realtime anchor.
-        val activatedAt = runCatching {
-            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).apply { isLenient = false }
-                .parse(activationInput)?.time
-        }.getOrNull()?.coerceAtMost(nowMs) ?: 0L
+        val activatedAt = activationMs?.coerceAtMost(nowMs) ?: 0L
         entryError = false
         step = Step.CONNECTING
         val current = ++attempt
@@ -191,7 +200,7 @@ fun InstaraSetupWizard(
                 stringResource(R.string.instara_sensor_desc),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = snInput,
                 onValueChange = { snInput = it.uppercase().take(8) },
                 label = { Text(stringResource(R.string.instara_sn_hint)) },
@@ -205,13 +214,26 @@ fun InstaraSetupWizard(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                value = activationInput,
-                onValueChange = { activationInput = it },
-                label = { Text(stringResource(R.string.instara_activation_time)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+            Text(
+                stringResource(R.string.instara_activation_time),
+                style = MaterialTheme.typography.bodyMedium,
             )
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    activationMs?.let {
+                        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(it))
+                    } ?: stringResource(R.string.unknown)
+                )
+            }
+            OutlinedButton(
+                onClick = { activationMs = null },
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.unknown)) }
             when (step) {
                 Step.ENTRY -> {
                     if (entryError) {
@@ -246,5 +268,75 @@ fun InstaraSetupWizard(
                 Step.SUCCESS -> Text(stringResource(R.string.connected))
             }
         }
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = activationMs?.let { ms ->
+                val cal = Calendar.getInstance().apply { timeInMillis = ms }
+                Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                    clear()
+                    set(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH))
+                }.timeInMillis
+            } ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    datePickerState.selectedDateMillis?.let { selected ->
+                        val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                            .apply { timeInMillis = selected }
+                        val cal = Calendar.getInstance().apply {
+                            timeInMillis = activationMs ?: System.currentTimeMillis()
+                            set(Calendar.YEAR, utc.get(Calendar.YEAR))
+                            set(Calendar.MONTH, utc.get(Calendar.MONTH))
+                            set(Calendar.DAY_OF_MONTH, utc.get(Calendar.DAY_OF_MONTH))
+                        }
+                        activationMs = cal.timeInMillis
+                    }
+                    showDatePicker = false
+                    showTimePicker = true
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        ) { DatePicker(state = datePickerState) }
+    }
+
+    if (showTimePicker) {
+        val calendar = remember(activationMs) {
+            Calendar.getInstance().apply { timeInMillis = activationMs ?: System.currentTimeMillis() }
+        }
+        val timePickerState = rememberTimePickerState(
+            initialHour = calendar.get(Calendar.HOUR_OF_DAY),
+            initialMinute = calendar.get(Calendar.MINUTE),
+            is24Hour = android.text.format.DateFormat.is24HourFormat(context)
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text(stringResource(R.string.time)) },
+            text = { TimePicker(state = timePickerState, shapes = TimePickerDefaults.shapes(), colors = TimePickerDefaults.colors()) },
+            confirmButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    val cal = Calendar.getInstance().apply {
+                        timeInMillis = activationMs ?: System.currentTimeMillis()
+                        set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                        set(Calendar.MINUTE, timePickerState.minute)
+                        set(Calendar.SECOND, 0)
+                    }
+                    activationMs = cal.timeInMillis
+                    showTimePicker = false
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }

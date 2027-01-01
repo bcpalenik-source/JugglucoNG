@@ -13,6 +13,12 @@ class InstaraPersistenceTests {
         assertFalse(InstaraPersistence.isValidSn("AB12cd3"))
         assertFalse(InstaraPersistence.isValidSn("AB12cd345"))
         assertFalse(InstaraPersistence.isValidSn("AB12cd3\u044F"))
-        assertEquals("AB12cd34", InstaraPersistence.canonicalSensorId("  AB12cd34  "))
+        // The public id is a digest: the authentication code itself must not
+        // appear in the id shared code logs and exports.
+        val publicId = InstaraPersistence.canonicalSensorId("  AB12cd34  ")
+        assertTrue(InstaraPersistence.isPublicSensorId(publicId))
+        assertFalse(publicId.contains("AB12", ignoreCase = true))
+        assertEquals(publicId, InstaraPersistence.canonicalSensorId("ab12CD34"))
+        assertEquals("", InstaraPersistence.canonicalSensorId("short"))
     }
 }

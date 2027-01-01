@@ -51,6 +51,17 @@ class InstaraSessionTests {
     }
 
     @Test
+    fun typedRepliesAckTheReceivedOpcode() {
+        val s = authorizedSession()
+        val realtime = s.onPacket(InstaraProtocol.Packet.Realtime(3, 70.0f, cmd = 0x01))
+        assertTrue(realtime.any { it is InstaraSession.Action.Send && it.bytes[2] == 0x01.toByte() })
+        val battery = s.onPacket(InstaraProtocol.Packet.Battery(80, cmd = 0x02))
+        assertTrue(battery.any { it is InstaraSession.Action.Send && it.bytes[2] == 0x02.toByte() })
+        val temperature = s.onPacket(InstaraProtocol.Packet.Temperature(36, cmd = 0x08))
+        assertTrue(temperature.any { it is InstaraSession.Action.Send && it.bytes[2] == 0x08.toByte() })
+    }
+
+    @Test
     fun unauthorizedSessionDoesNotPublish() {
         val s = InstaraSession("ABC12345", 1_000L, 300_000L)
         assertTrue(s.onPacket(InstaraProtocol.Packet.Realtime(3, 70.0f)).isEmpty())

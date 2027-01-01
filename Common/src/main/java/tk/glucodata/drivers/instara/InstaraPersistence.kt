@@ -2,6 +2,7 @@ package tk.glucodata.drivers.instara
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.security.MessageDigest
 
 object InstaraPersistence {
 
@@ -19,12 +20,29 @@ object InstaraPersistence {
         return trimmed.length == 8 && trimmed.all { it in '0'..'9' || it in 'a'..'z' || it in 'A'..'Z' }
     }
 
-    fun canonicalSensorId(sn: String?): String = sn?.trim().orEmpty()
+    /**
+     * Public sensor id. The 8-character code is the authentication key the sensor
+     * checks, so it must never become the SerialNumber shared code logs and
+     * exports; only this one-way digest leaves the driver.
+     */
+    fun canonicalSensorId(sn: String?): String {
+        val code = sn?.trim().orEmpty()
+        if (!isValidSn(code)) return ""
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(code.uppercase().toByteArray(Charsets.US_ASCII))
+        return "INSTARA-" + digest.take(6).joinToString("") { "%02X".format(it) }
+    }
+
+    fun isPublicSensorId(sensorId: String?): Boolean =
+        sensorId?.trim()?.matches(Regex("INSTARA-[0-9A-F]{12}")) == true
+
+    /** Public id of the stored sensor, or "" when none is stored. */
+    fun getSensorId(context: Context): String = canonicalSensorId(getSerialNumber(context))
 
     fun getSerialNumber(context: Context): String = prefs(context).getString(KEY_SN, "") ?: ""
 
     fun setSerialNumber(context: Context, sn: String) {
-        prefs(context).edit().putString(KEY_SN, canonicalSensorId(sn)).apply()
+        prefs(context).edit().putString(KEY_SN, sn.trim()).apply()
     }
 
     fun getLastBtAddress(context: Context): String = prefs(context).getString(KEY_BT_ADDRESS, "") ?: ""
@@ -41,7 +59,7 @@ object InstaraPersistence {
 
     /** Cursor is per sensor id: replacing a sensor can never inherit another sensor's history. */
     private fun sequenceKey(sensorId: String): String =
-        KEY_LAST_SEQUENCE_ID_PREFIX + canonicalSensorId(sensorId).lowercase()
+        KEY_LAST_SEQUENCE_ID_PREFIX + sensorId.trim().lowercase()
 
     fun getLastSequenceId(context: Context, sensorId: String): Int =
         prefs(context).getInt(sequenceKey(sensorId), 0)

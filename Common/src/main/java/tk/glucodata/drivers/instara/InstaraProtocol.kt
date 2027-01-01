@@ -33,19 +33,20 @@ object InstaraProtocol {
     private val HEADER = byteArrayOf(0x55.toByte(), 0xAA.toByte())
 
     sealed class Packet {
-        data class Realtime(val sequenceId: Int, val glucoseRaw: Float) : Packet()
+        data class Realtime(val sequenceId: Int, val glucoseRaw: Float, val cmd: Int = RSP_BLOOD) : Packet()
         data class HistoryHeader(val frameCount: Int) : Packet()
         data class HistoryPayload(
             val bloodDataLength: Int,
             val startSequenceId: Int,
             val duration: Int,
             val values: List<Float>,
+            val cmd: Int = RSP_HISTORY,
         ) : Packet()
-        data class Battery(val percent: Int) : Packet()
+        data class Battery(val percent: Int, val cmd: Int = RSP_BATTERY) : Packet()
         data class Status(val value: Int) : Packet()
         data class SnAuth(val ok: Boolean) : Packet()
         data class Handshake(val hardware: Int, val software: Int) : Packet()
-        data class Temperature(val value: Int) : Packet()
+        data class Temperature(val value: Int, val cmd: Int = RSP_TEMPERATURE) : Packet()
         data class Duration(val minutes: Int) : Packet()
         data class Simple(val cmd: Int) : Packet()
     }
@@ -84,7 +85,7 @@ object InstaraProtocol {
         val cmd = data[2].toInt() and 0xFF
         return when (cmd) {
             0x01, RSP_BLOOD -> if (data.size >= 9 && (data[3].toInt() and 0xFF) >= 4) {
-                Packet.Realtime(u16(data, 4), u16(data, 6) / 10.0f)
+                Packet.Realtime(u16(data, 4), u16(data, 6) / 10.0f, cmd)
             } else null
 
             0x03 -> if (data.size >= 5 && (data[3].toInt() and 0xFF) >= 1) {
@@ -101,15 +102,16 @@ object InstaraProtocol {
                     startSequenceId = u16(data, 4),
                     duration = u16(data, 6),
                     values = values,
+                    cmd = cmd,
                 )
             }
-            0x02, RSP_BATTERY -> if (hasBytes(data, 1)) Packet.Battery(data[4].toInt() and 0xFF) else null
+            0x02, RSP_BATTERY -> if (hasBytes(data, 1)) Packet.Battery(data[4].toInt() and 0xFF, cmd) else null
             0x06, RSP_STATUS -> if (hasBytes(data, 1)) Packet.Status(data[4].toInt() and 0xFF) else null
             0x07 -> if (hasBytes(data, 1)) Packet.SnAuth((data[4].toInt() and 0xFF) == 1) else null
             RSP_HANDSHAKE -> if (hasBytes(data, 2)) {
                 Packet.Handshake(data[4].toInt() and 0xFF, data[5].toInt() and 0xFF)
             } else Packet.Simple(cmd)
-            0x08, RSP_TEMPERATURE -> if (hasBytes(data, 1)) Packet.Temperature(data[4].toInt() and 0xFF) else null
+            0x08, RSP_TEMPERATURE -> if (hasBytes(data, 1)) Packet.Temperature(data[4].toInt() and 0xFF, cmd) else null
             0x0A -> if (hasBytes(data, 2)) Packet.Duration(u16(data, 4)) else null
             else -> Packet.Simple(cmd)
         }

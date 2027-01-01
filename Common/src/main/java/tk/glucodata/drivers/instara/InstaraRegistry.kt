@@ -16,7 +16,7 @@ object InstaraRegistry {
             return null
         }
         val sensorId = InstaraPersistence.canonicalSensorId(sn)
-        val previous = InstaraPersistence.getSerialNumber(context)
+        val previous = InstaraPersistence.getSensorId(context)
         if (previous.isNotBlank() && !previous.equals(sensorId, ignoreCase = true)) {
             InstaraPersistence.setLastBtAddress(context, "")
             // The history cursor is keyed by sensor id, so no shared cursor needs resetting.
@@ -30,7 +30,7 @@ object InstaraRegistry {
         retireOtherDrivers(sensorId)
         val blue = SensorBluetooth.blueone ?: return sensorId
         val existing = findDriver(sensorId)
-        val callback = existing ?: InstaraBleManager(sensorId, 0L).also { manager ->
+        val callback = existing ?: InstaraBleManager(sensorId, 0L, sn.trim()).also { manager ->
             manager.mActiveDeviceAddress = InstaraPersistence.getLastBtAddress(context)
                 .takeIf { it.isNotBlank() }
             SensorBluetooth.gattcallbacks.add(manager)

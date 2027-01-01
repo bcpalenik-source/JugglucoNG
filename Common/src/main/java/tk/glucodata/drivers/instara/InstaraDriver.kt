@@ -22,7 +22,7 @@ interface InstaraDriver : ManagedBluetoothSensorDriver, ManagedSensorMaintenance
     fun getSensorStartMs(): Long = 0L
 
     override fun getManagedUiSnapshot(activeSensorId: String?): ManagedSensorUiSnapshot? {
-        val sn = getSerialNumber().takeIf { InstaraPersistence.isValidSn(it) } ?: return null
+        val sn = getSerialNumber().takeIf { InstaraPersistence.isPublicSensorId(it) } ?: return null
         val startMs = getSensorStartMs()
         return ManagedSensorUiSnapshot(
             serial = sn,

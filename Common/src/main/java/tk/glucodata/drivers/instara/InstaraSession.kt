@@ -45,7 +45,7 @@ class InstaraSession(
         return emptyList()
     }
 
-    fun onPacket(packet: InstaraProtocol.Packet): List<Action> = when (packet) {
+    fun onPacket(packet: InstaraProtocol.Packet): List<Action> { return when (packet) {
         is InstaraProtocol.Packet.Handshake -> listOf(
             Action.Send(InstaraProtocol.ack(InstaraProtocol.RSP_HANDSHAKE)),
             Action.Send(
@@ -74,7 +74,7 @@ class InstaraSession(
             currentSequenceId = packet.sequenceId
             val nowMs = System.currentTimeMillis()
             val actions = mutableListOf<Action>(
-                Action.Send(InstaraProtocol.ack(InstaraProtocol.RSP_BLOOD)),
+                Action.Send(InstaraProtocol.ack(packet.cmd)),
                 Action.PublishReading(packet.glucoseRaw, packet.sequenceId, nowMs),
             )
             flushPendingHistory(nowMs, packet.sequenceId, actions)
@@ -94,7 +94,7 @@ class InstaraSession(
         is InstaraProtocol.Packet.HistoryPayload -> {
             if (!isAuthorized) return emptyList()
             val nowMs = System.currentTimeMillis()
-            val actions = mutableListOf<Action>(Action.Send(InstaraProtocol.ack(InstaraProtocol.RSP_HISTORY)))
+            val actions = mutableListOf<Action>(Action.Send(InstaraProtocol.ack(packet.cmd)))
             val readings = packet.values.mapIndexed { index, value ->
                 val seq = packet.startSequenceId + index
                 Action.PublishReading(
@@ -132,7 +132,7 @@ class InstaraSession(
         }
 
         is InstaraProtocol.Packet.Battery -> listOf(
-            Action.Send(InstaraProtocol.ack(InstaraProtocol.RSP_BATTERY)),
+            Action.Send(InstaraProtocol.ack(packet.cmd)),
             Action.PublishBattery(packet.percent),
         )
 
@@ -143,7 +143,15 @@ class InstaraSession(
                 emptyList()
             }
 
+        is InstaraProtocol.Packet.Temperature ->
+            if (InstaraProtocol.needsAck(packet.cmd)) {
+                listOf(Action.Send(InstaraProtocol.ack(packet.cmd)))
+            } else {
+                emptyList()
+            }
+
         else -> emptyList()
+        }
     }
 
     private fun flushPendingHistory(
