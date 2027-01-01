@@ -4125,4 +4125,10 @@ Al tocar OK se generará una conexión en este teléfono y se mostrará un códi
     <string name="glucifer_journal_clear_title">¿Borrar el diario de Home Assistant?</string>
     <string name="glucifer_journal_clear_body">Detiene la sincronización del diario y borra sus entradas en Home Assistant tras la próxima conexión correcta. Las entradas de Glucy se conservan.</string>
     <string name="glucifer_journal_clear_action">Borrar y detener sincronización</string>
+    <string name="instara_sensor_desc">Introduzca el código de 8 caracteres impreso en el sensor</string>
+    <string name="instara_sn_hint">Código del sensor</string>
+    <string name="instara_sn_invalid">Introduzca el código de 8 caracteres impreso en el sensor</string>
+    <string name="instara_activation_time">Hora de activación del sensor (opcional)</string>
+    <string name="instara_connecting">Esperando al sensor</string>
+    <string name="instara_saved">Sensor guardado — Glucy seguirá intentando conectarse</string>
 </resources>
