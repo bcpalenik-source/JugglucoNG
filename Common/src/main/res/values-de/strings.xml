@@ -3967,4 +3967,10 @@ Durch Drücken von „OK“ wird eine Verbindung auf diesem Telefon hergestellt 
     <string name="glucifer_journal_clear_title">Home-Assistant-Tagebuch löschen?</string>
     <string name="glucifer_journal_clear_body">Beendet die Tagebuchsynchronisierung und löscht die Einträge in Home Assistant nach der nächsten erfolgreichen Verbindung. Die Einträge in Glucy bleiben erhalten.</string>
     <string name="glucifer_journal_clear_action">Löschen und Synchronisierung beenden</string>
+    <string name="instara_sensor_desc">Geben Sie den 8-stelligen Code auf dem Sensor ein</string>
+    <string name="instara_sn_hint">Sensorcode</string>
+    <string name="instara_sn_invalid">Geben Sie den 8-stelligen Code auf dem Sensor ein</string>
+    <string name="instara_activation_time">Aktivierungszeit des Sensors (optional)</string>
+    <string name="instara_connecting">Warten auf den Sensor</string>
+    <string name="instara_saved">Sensor gespeichert — Glucy versucht weiterhin zu verbinden</string>
 </resources>
