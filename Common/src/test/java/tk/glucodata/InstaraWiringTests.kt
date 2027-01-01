@@ -1,10 +1,13 @@
 package tk.glucodata
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tk.glucodata.drivers.ManagedSensorIdentityRegistry
 import tk.glucodata.drivers.ManagedSensorUiFamily
+import tk.glucodata.drivers.instara.InstaraIdentityAdapter
+import tk.glucodata.drivers.instara.InstaraPersistence
 
 class InstaraWiringTests {
 
@@ -30,6 +33,15 @@ class InstaraWiringTests {
     fun vendorAndTypeNameMappings() {
         assertEquals(SensorVendor.INSTARA, SensorVendor.fromManagedFamily(ManagedSensorUiFamily.INSTARA))
         assertEquals(SensorTypeName.INSTARA_G1, SensorTypeName.fromManagedFamily(ManagedSensorUiFamily.INSTARA))
+    }
+
+    @Test
+    fun adapterDoesNotClaimBareEightCharacterIds() {
+        // Any 8-character alphanumeric id matches the Instara code shape; only
+        // the public INSTARA- id (or the stored sensor's own code) is ours.
+        assertNull(InstaraIdentityAdapter.resolveCanonicalSensorId("finished"))
+        val publicId = InstaraPersistence.canonicalSensorId("AB12cd34")
+        assertEquals(publicId, InstaraIdentityAdapter.resolveCanonicalSensorId(publicId.lowercase()))
     }
 
     @Test

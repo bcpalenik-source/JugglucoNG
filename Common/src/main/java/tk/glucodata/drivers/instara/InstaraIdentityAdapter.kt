@@ -23,10 +23,21 @@ object InstaraIdentityAdapter : ManagedSensorIdentityAdapter {
         sensorId?.trim()?.let { id ->
             when {
                 InstaraPersistence.isPublicSensorId(id) -> id.uppercase()
-                InstaraPersistence.isValidSn(id) -> InstaraPersistence.canonicalSensorId(id)
+                // A bare 8-character string is not evidence of an Instara sensor:
+                // other sensors' ids can have that shape, and claiming one would
+                // rename it to a digest nothing else recognises. Only the stored
+                // sensor's own code canonicalizes, for records saved before the
+                // public id existed.
+                isStoredCode(id) -> InstaraPersistence.canonicalSensorId(id)
                 else -> null
             }
         }
+
+    private fun isStoredCode(id: String): Boolean {
+        if (!InstaraPersistence.isValidSn(id)) return false
+        val stored = Applic.app?.let { InstaraPersistence.getSerialNumber(it) }.orEmpty()
+        return stored.isNotBlank() && stored.equals(id, ignoreCase = true)
+    }
 
     override fun hasPersistedManagedRecord(sensorId: String?): Boolean = owned(sensorId)
 
